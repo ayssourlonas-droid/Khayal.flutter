@@ -33,6 +33,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final aiModel = TextEditingController(text: Store.aiModel);
   final statsUrl = TextEditingController(text: Store.statsUrl);
   final statsToken = TextEditingController(text: Store.statsToken);
+  final cfAccount = TextEditingController(text: Store.cfAccount);
+  final cfToken = TextEditingController(text: Store.cfToken);
+  final cfProject = TextEditingController(text: Store.cfProject);
+  final rdKey = TextEditingController(text: Store.rdKey);
+  final rdService = TextEditingController(text: Store.rdService);
+  final cjKey = TextEditingController(text: Store.cjKey);
   bool _show = false;
 
   static const _cGithub = Color(0xFFB34DE6);
@@ -61,6 +67,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
       'cl_cloud': cloud.text,
       'cl_key': key.text,
       'cl_secret': secret.text,
+      'cf_account': cfAccount.text,
+      'cf_token': cfToken.text,
+      'cf_project': cfProject.text,
+      'rd_key': rdKey.text,
+      'rd_service': rdService.text,
+      'cj_key': cjKey.text,
       'translate_mode': _trMode,
       'translate_engine': _trEngine,
     });
@@ -305,6 +317,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             const SizedBox(height: 6),
             const Text('اضغط «حفظ» أسفل الشاشة ليُطبَّق الإعداد.', style: TextStyle(fontSize: 12, color: Colors.white54)),
+          ],
+        ),
+
+        _section(
+          icon: Icons.speed,
+          title: 'شاشة الحدود (Cloudflare وRender)',
+          color: _cStats,
+          optional: true,
+          ready: _has([cfAccount, cfToken, cfProject]) || _has([rdKey, rdService]) || _has([cjKey]),
+          children: [
+            _note('للقراءة فقط: تُظهر شاشة «الحدود والاستهلاك» عدد نشرات Cloudflare Pages وحالة خدمة Render. '
+                'أنشئ توكن Cloudflare بصلاحية «Cloudflare Pages: Read» فقط، ومفتاح Render من Account Settings → API Keys. '
+                'معرّف خدمة Render يبدأ بـ srv- ويظهر في رابط صفحة الخدمة.'),
+            _f(cfAccount, 'Cloudflare Account ID'),
+            _f(cfToken, 'Cloudflare API Token (Pages: Read)', obscure: !_show),
+            _f(cfProject, 'اسم مشروع Pages (مثل khayal-control)'),
+            _f(rdKey, 'Render API Key', obscure: !_show),
+            _f(rdService, 'Render Service ID (srv-...)'),
+            _note('cron-job.org: المفتاح من Console ← Settings ← API (يفضَّل تفعيل «قراءة فقط» إن وُجد). يكشف هل مهمة إبقاء الخادم مستيقظاً تعمل.'),
+            _f(cjKey, 'cron-job.org API Key', obscure: !_show),
           ],
         ),
 

@@ -26,6 +26,15 @@ class Store {
   static String get clCloud => _s('cl_cloud');
   static String get clKey => _s('cl_key');
   static String get clSecret => _s('cl_secret');
+  // شاشة الحدود: Cloudflare Pages وRender (للقراءة فقط)
+  static String get cfAccount => _s('cf_account');
+  static String get cfToken => _s('cf_token');
+  static String get cfProject => _s('cf_project');
+  static String get rdKey => _s('rd_key');
+  static String get rdService => _s('rd_service');
+  static String get cjKey => _s('cj_key');
+  static String? raw(String k) => _p.getString(k);
+  static Future<void> putRaw(String k, String v) => _p.setString(k, v);
   // الترجمة إلى العربية (تُرسل مع كل استيراد): off | meta (الاسم والوصف والتصنيفات) | full (+ نصوص داخل اللعبة)
   static String get translateMode => const {'off', 'meta', 'full'}.contains(_s('translate_mode')) ? _s('translate_mode') : 'meta';
   // محرّك الترجمة (مكتبات بلا ذكاء اصطناعي): google (يحتاج اتصالاً) | offline (نموذج محلي)

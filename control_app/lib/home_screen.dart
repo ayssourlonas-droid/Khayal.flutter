@@ -8,6 +8,7 @@ import 'server_screen.dart';
 import 'settings_screen.dart';
 import 'errors_screen.dart';
 import 'stats_screen.dart';
+import 'limits_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -168,6 +169,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 const [Color(0xFFC2185B), Color(0xFF7C4DFF)], () => _go(const FilmsHubScreen())),
             _tile(Icons.bar_chart, 'إحصاءات اللعب', 'أكثر الألعاب فتحاً (يحتاج Worker)',
                 const [Color(0xFF1565C0), Color(0xFF42A5F5)], () => _go(const StatsScreen())),
+            _tile(Icons.speed, 'الحدود والاستهلاك', 'GitHub وCloudflare وCloudinary وRender في مكان واحد',
+                const [Color(0xFFEF6C00), Color(0xFFFFB74D)], () => _go(const LimitsScreen())),
             _tile(Icons.bug_report, 'أخطاء خيال', 'أخطاء تحدث في هواتف اللاعبين: النوع، المكان، الجهاز وأندرويد',
                 const [Color(0xFFB71C1C), Color(0xFFFF7043)], () => _go(const ErrorsScreen())),
             _tile(Icons.font_download, 'الخطوط', 'تضمين محلي واستبدال حسب نوع اللعبة',
