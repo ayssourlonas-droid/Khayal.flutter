@@ -9,6 +9,8 @@ import 'glow_button.dart';
 import 'ui_image.dart';
 import 'tag_labels.dart';
 import 'l10n.dart';
+import 'new_games.dart';
+import 'play_stats.dart';
 
 typedef OpenGame = void Function(Map<String, dynamic> game, Uint8List? poster);
 
@@ -94,12 +96,16 @@ class _HomeFeedState extends State<HomeFeed> {
       child: DefaultTextStyle.merge(
         style: const TextStyle(fontFamily: _font, decoration: TextDecoration.none),
         child: ListenableBuilder(
-          listenable: Favorites.instance,
+          listenable: Listenable.merge([Favorites.instance, PlayStats.instance]),
           builder: (_, __) {
             final last = _last;
             final favs = _favs;
             final today = _today(last == null ? '' : _id(last));
             final tags = _suggestedTags(last, favs);
+            final recent = <Map<String, dynamic>>[
+              for (final id in PlayStats.instance.recent)
+                if (id != (last == null ? '' : _id(last)) && _byId(id) != null) _byId(id)!
+            ].take(8).toList();
             return Padding(
               padding: const EdgeInsets.fromLTRB(40, 10, 40, 40),
               child: Column(
@@ -109,6 +115,19 @@ class _HomeFeedState extends State<HomeFeed> {
                     _label('تابع اللعب', Icons.play_circle_fill),
                     _BigCard(game: last, button: 'تابع ▶', accent: AppColors.yellowLabel, onOpen: widget.onOpen),
                     const SizedBox(height: 40),
+                  ],
+                  if (recent.isNotEmpty) ...[
+                    _label('لعبتَ مؤخراً', Icons.history),
+                    SizedBox(
+                      height: 400,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: recent.length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 26),
+                        itemBuilder: (_, i) => _MiniCard(game: recent[i], onOpen: widget.onOpen),
+                      ),
+                    ),
+                    const SizedBox(height: 44),
                   ],
                   _label('المفضلة', Icons.star),
                   if (favs.isEmpty)
@@ -258,6 +277,7 @@ class _MiniCard extends StatelessWidget {
             ),
           ),
           Positioned(top: 10, right: 10, child: FavStar(id: _id(game), size: 56)),
+          if (NewGames.isNew(_id(game))) const Positioned(top: 12, left: 12, child: NewBadge(size: 30)),
         ]),
         const SizedBox(height: 8),
         Text(_title(game),

@@ -1,10 +1,10 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'config.dart';
+import 'data_fetch.dart';
 
 /// بيانات الأفلام: الإعدادات + فحص السلامة + حالة الجلسة + التحميل (ذاكرة ← قرص ← شبكة).
 /// ملف مستقل عن game_library / app_state / data_repository. الرابط في config.dart (Config.filmsJsonUrl).
@@ -165,9 +165,8 @@ class FilmRepository {
 
   static Future<List<Map<String, dynamic>>?> _fetchNetwork() async {
     try {
-      final url = '${Config.filmsJsonUrl}?v=${DateTime.now().millisecondsSinceEpoch}';
-      final res = await http.get(Uri.parse(url)).timeout(_timeout);
-      if (res.statusCode != 200) return null;
+      final res = await DataFetch.get(Config.filmsJsonUrl, timeout: _timeout);
+      if (res == null) return null;
       final data = jsonDecode(utf8.decode(res.bodyBytes));
       if (data is! List) return null; // يجب أن يكون JSON مصفوفة
       return FilmLibrary.filterValid(data);

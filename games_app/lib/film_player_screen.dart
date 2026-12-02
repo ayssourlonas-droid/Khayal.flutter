@@ -10,6 +10,7 @@ import 'l10n.dart';
 import 'ads_manager.dart';
 import 'film_data.dart';
 import 'film_player_widgets.dart';
+import 'ui_icons.dart';
 
 /// مشغّل الأفلام — يقابل VideoPlayer.gd + VideoUI.gd في جودوت، لكن بمحرك media_kit (libmpv/FFmpeg).
 /// الميزات: روابط https مباشرة (MP4/MKV/WebM/HLS)، تحميل مسبق (buffering)، شريط تقديم بمنطقة آمنة،
@@ -516,9 +517,15 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
             if (_subTracks.isNotEmpty)
               icon(Icons.text_fields_rounded, () => setState(() => _stylePanel = true), tip: 'مظهر الترجمة'),
             icon(Icons.timer_rounded, _pickSkip, tip: 'مدة التقديم'),
-            icon(_fit == BoxFit.contain ? Icons.fit_screen_rounded : Icons.crop_free_rounded, () {
-              setState(() => _fit = _fit == BoxFit.contain ? BoxFit.cover : BoxFit.contain);
-            }, tip: 'ملء الشاشة'),
+            IconButton(
+              onPressed: () {
+                // ثلاثة أوضاع: عادي ← ملء (قص الأطراف) ← طويل سينمائي (تمديد لملء الشاشة) ← عادي
+                setState(() => _fit = _fit == BoxFit.contain ? BoxFit.cover : (_fit == BoxFit.cover ? BoxFit.fill : BoxFit.contain));
+                _scheduleHide();
+              },
+              tooltip: _fit == BoxFit.contain ? 'ملء الشاشة' : (_fit == BoxFit.cover ? 'طويل سينمائي' : 'الحجم العادي'),
+              icon: KIcon(_fit == BoxFit.contain ? KIcons.fitWide : (_fit == BoxFit.cover ? KIcons.fitFill : KIcons.fitTall), 34),
+            ),
           ]),
         ),
       ),
@@ -536,10 +543,11 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
               width: 84,
               height: 84,
               decoration: const BoxDecoration(color: Colors.black45, shape: BoxShape.circle),
-              child: Icon(
-                  _ended ? Icons.replay_rounded : (_playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
-                  color: const Color(0xFFE040FB),
-                  size: 56),
+              child: Center(
+                child: _ended
+                    ? const Icon(Icons.replay_rounded, color: Color(0xFFE040FB), size: 56)
+                    : KIcon(_playing ? KIcons.pause : KIcons.play, 54),
+              ),
             ),
           ),
           const SizedBox(width: 28),

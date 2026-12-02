@@ -111,7 +111,16 @@ class AchievementsScreen extends StatelessWidget {
                     border: Border.all(color: ok ? const Color(0xFF3DDC84) : Colors.white24),
                   ),
                   child: Row(children: [
-                    Icon(ok ? Icons.check_circle : Icons.lock_outline, color: ok ? const Color(0xFF3DDC84) : Colors.white38, size: 30),
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: ok ? const LinearGradient(colors: [Color(0xFFC21AE0), Color(0xFF6A0DAD)], begin: Alignment.topRight, end: Alignment.bottomLeft) : null,
+                        color: ok ? null : Colors.white10,
+                      ),
+                      child: Icon(ok ? a.icon : Icons.lock_outline, color: ok ? AppColors.yellowLabel : Colors.white38, size: 26),
+                    ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

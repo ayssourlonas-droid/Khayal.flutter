@@ -7,6 +7,7 @@ import 'colors.dart';
 import 'favorites.dart';
 import 'glow_button.dart';
 import 'net_loader.dart';
+import 'new_games.dart';
 import 'rating_bar.dart';
 import 'title_marquee.dart';
 import 'ui_image.dart';
@@ -132,6 +133,8 @@ class _GameCardState extends State<GameCard> {
                             right: 8,
                             child: FavStar(id: (widget.game['id'] ?? '').toString(), size: 60),
                           ),
+                          if (NewGames.isNew((widget.game['id'] ?? '').toString()))
+                            const Positioned(top: 10, left: 10, child: NewBadge(size: 34)),
                         ],
                       ),
                     ),

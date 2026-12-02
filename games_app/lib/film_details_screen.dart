@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'ui_icons.dart';
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -432,7 +433,7 @@ class _FilmDetailsScreenState extends State<FilmDetailsScreen> with SingleTicker
             child: GlowButton(
               sound: null, // _play يختار التأكيد أو الخطأ
               onTap: _play,
-              child: SizedBox(width: 200, height: 100, child: Image.asset('assets/images/a1d.webp', fit: BoxFit.contain)),
+              child: SizedBox(width: 200, height: 100, child: KIcon(KIcons.kLogo, 100)), // شعار K: الدخول لمشاهدة الفيلم
             ),
           ),
         ],

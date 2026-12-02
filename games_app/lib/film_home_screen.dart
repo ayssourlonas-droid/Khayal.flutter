@@ -168,7 +168,8 @@ class _FilmHomeScreenState extends State<FilmHomeScreen> with SingleTickerProvid
   @override
   void initState() {
     super.initState();
-    _page = FilmState.lastPageIndex.clamp(0, 1).toInt();
+    _page = 1; // شاشة الأفلام تفتح دائماً على شبكة الأفلام؛ الرئيسية موحّدة في شاشة الألعاب
+    FilmState.lastPageIndex = 1;
     _fromIdx = _page.toDouble();
     _slideAnim = AlwaysStoppedAnimation(_fromIdx);
     AdsManager.instance.showTopBanner();
@@ -316,7 +317,7 @@ class _FilmHomeScreenState extends State<FilmHomeScreen> with SingleTickerProvid
                 final idx = _slide.isAnimating || _slide.isCompleted ? _slideAnim.value : _page.toDouble();
                 return Stack(
                   children: [
-                    Transform.translate(offset: Offset(idx * 1080, 0), child: _homePage()),
+                    const SizedBox.shrink(), // الرئيسية الموحّدة في شاشة الألعاب
                     Transform.translate(offset: Offset((idx - 1) * 1080, 0), child: _gridPage()),
                   ],
                 );
@@ -344,9 +345,9 @@ class _FilmHomeScreenState extends State<FilmHomeScreen> with SingleTickerProvid
             mainAxisAlignment: MainAxisAlignment.center,
             textDirection: TextDirection.rtl,
             children: [
-              _icon('assets/images/a1u.webp', 170, 100, () => _movePage(0)),
+              _icon('assets/images/a1u.webp', 170, 100, () => Navigator.of(context).pop<int>(0)), // الرئيسية الموحّدة
               const SizedBox(width: 20),
-              _icon('assets/images/a1y.webp', 170, 100, () => Navigator.of(context).maybePop()), // الألعاب
+              _icon('assets/images/a1y.webp', 170, 100, () => Navigator.of(context).pop<int>(1)), // شبكة الألعاب
               const SizedBox(width: 20),
               _icon('assets/images/a1y.webp', 170, 100, () => _movePage(1)), // الأفلام
             ],

@@ -18,10 +18,15 @@ import 'audio_player_screen.dart';
 import 'details_screen.dart';
 import 'settings_screen.dart';
 import 'update_check.dart';
+import 'new_games.dart';
+import 'welcome.dart';
 import 'tag_labels.dart';
 import 'l10n.dart';
 import 'side_categories.dart';
+import 'film_data.dart';
+import 'film_details_screen.dart';
 import 'film_home_screen.dart'; // [أفلام]
+import 'unified_feed.dart';
 
 /// زر مشغّل الصوت مخفي حالياً (الكود باقٍ). غيّرها إلى true لإظهاره.
 const bool _kShowAudioBtn = false;
@@ -59,6 +64,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   String _category = 'movie';
   List<Map<String, dynamic>> _games = [];
+  List<Map<String, dynamic>> _films = []; // للصفحة الرئيسية الموحّدة
   int _shown = _batch;
   bool _gotFirstData = false;
   int _gridGen = 0; // يُزاد عند التحديث لإعادة بناء البطاقات
@@ -176,10 +182,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     _slideAnim = AlwaysStoppedAnimation(_fromIdx);
     AdsManager.instance.showTopBanner();
     _loadData();
+    _loadFilms();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _restoreScroll();
       showDevNotice();
       checkForUpdate();
+      Future.delayed(const Duration(seconds: 3), Welcome.maybeShow);
     });
     _homeScroll.addListener(() => AppState.pageScrollPositions[0] = _homeScroll.offset);
     _gridScroll.addListener(() => AppState.pageScrollPositions[1] = _gridScroll.offset);
@@ -209,6 +217,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       _category,
       (games, {required fromNetwork}) {
         if (!mounted) return;
+        NewGames.update(games);
         setState(() {
           _games = games;
           _gotFirstData = true;
@@ -250,6 +259,39 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   void _loadMore() {
     final n = _filtered.length;
     if (_shown < n) setState(() => _shown = (_shown + _batch).clamp(0, n).toInt());
+  }
+
+  // ───────── أفلام الصفحة الرئيسية الموحّدة ─────────
+  Future<void> _loadFilms() async {
+    try {
+      await FilmRepository.load((films, {required fromNetwork}) {
+        if (!mounted) return;
+        setState(() => _films = films);
+      });
+    } catch (_) {}
+  }
+
+  void _openFilm(Map<String, dynamic> film, Uint8List? poster) {
+    FilmState.currentFilm = film;
+    FilmState.lastWatched = film;
+    FilmRepository.saveLastId((film['id'] ?? '').toString());
+    FilmState.currentPoster = poster;
+    final bg = (film['details_scene'] is Map ? film['details_scene']['background_url'] : null) ?? '';
+    FilmState.currentBackground = ImageStore.peek(bg.toString());
+    if (FilmState.currentBackground == null && bg.toString().startsWith('http')) {
+      ImageStore.get(bg.toString());
+    }
+    _push(const FilmDetailsScreen());
+  }
+
+  /// شاشة الأفلام (شبكة الأفلام): زر «الرئيسية» فيها يرجع بالرقم 0 وزر «الألعاب» بالرقم 1.
+  void _openFilms() {
+    Nav.push<int>(const FilmHomeScreen(), speed: 3.5).then((r) {
+      AdsManager.instance.showTopBanner();
+      if (!mounted) return;
+      if (r != null) _movePage(r);
+      setState(() {});
+    });
   }
 
   // ───────── التنقل بين الصفحتين ─────────
@@ -370,7 +412,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               const SizedBox(width: 20),
               _icon('assets/images/a1y.webp', 170, 100, () => _movePage(1)),
               const SizedBox(width: 20), // [أفلام] بجانب أيقونة الألعاب وبالصورة نفسها
-              _icon('assets/images/a1y.webp', 170, 100, () => _push(const FilmHomeScreen(), speed: 3.5)),
+              _icon('assets/images/a1y.webp', 170, 100, _openFilms),
             ],
           ),
         ),
@@ -495,21 +537,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       child: SingleChildScrollView(
         controller: _homeScroll,
         physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-        child: HomeFeed(
+        child: UnifiedHomeFeed(
           games: _games,
-          fallbackLast: AppState.lastWatchedGame,
-          onOpen: _openDetails,
-          onTag: (t) {
-            // الكلمة المقترحة تفتح صفحة الألعاب مصفّاة بها
-            setState(() {
-              _tagFilter = t;
-              _query = '';
-              _searchCtl.clear();
-              _shown = _batch;
-            });
-            if (_gridScroll.hasClients) _gridScroll.jumpTo(0);
-            _movePage(1);
-          },
+          films: _films,
+          onOpenGame: _openDetails,
+          onOpenFilm: _openFilm,
         ),
       ),
     );

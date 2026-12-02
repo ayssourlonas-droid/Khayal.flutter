@@ -20,6 +20,7 @@ class PlayStats extends ChangeNotifier with WidgetsBindingObserver {
   String lastDay = '';
   final Map<String, int> secondsById = {}; // معرّف اللعبة ← ثوانٍ
   final Map<String, String> titleById = {};
+  final List<String> recent = []; // آخر الألعاب لعباً (الأحدث أولاً، حتى 12)
   final Map<String, List<int>> perfById = {}; // معرّف ← [إطارات، مللي ثانية، إطارات بطيئة]
 
   int get gamesPlayed => secondsById.length;
@@ -50,6 +51,7 @@ class PlayStats extends ChangeNotifier with WidgetsBindingObserver {
         (j['pf'] is Map ? j['pf'] as Map : {}).forEach((k, v) {
           if (v is List && v.length >= 3) perfById[k.toString()] = [for (final x in v.take(3)) (x as num).toInt()];
         });
+        if (j['r'] is List) recent.addAll([for (final x in j['r'] as List) x.toString()]);
         (j['n'] is Map ? j['n'] as Map : {}).forEach((k, v) => titleById[k.toString()] = v.toString());
       }
     } catch (_) {}
@@ -61,7 +63,7 @@ class PlayStats extends ChangeNotifier with WidgetsBindingObserver {
       final p = await SharedPreferences.getInstance();
       await p.setString(
           _key,
-          jsonEncode({'t': totalSeconds, 's': sessions, 'st': streak, 'bs': bestStreak, 'd': lastDay, 'g': secondsById, 'n': titleById, 'pf': perfById}));
+          jsonEncode({'t': totalSeconds, 's': sessions, 'st': streak, 'bs': bestStreak, 'd': lastDay, 'g': secondsById, 'n': titleById, 'r': recent, 'pf': perfById}));
     } catch (_) {}
   }
 
@@ -78,6 +80,9 @@ class PlayStats extends ChangeNotifier with WidgetsBindingObserver {
     sessions++;
     secondsById.putIfAbsent(id, () => 0);
     if (title.isNotEmpty) titleById[id] = title;
+    recent.remove(id);
+    recent.insert(0, id);
+    if (recent.length > 12) recent.removeRange(12, recent.length);
     _touchDay();
     _save();
     notifyListeners();

@@ -13,21 +13,22 @@ class Ach {
   final String desc;
   final int Function(PlayStats s, int favs) value;
   final int target;
-  const Ach(this.id, this.title, this.desc, this.value, this.target);
+  final IconData icon;
+  const Ach(this.id, this.title, this.desc, this.value, this.target, this.icon);
 }
 
 final List<Ach> kAchievements = [
-  Ach('first', 'أول لعبة', 'افتح أي لعبة', (s, f) => s.gamesPlayed, 1),
-  Ach('g5', 'مستكشف', 'جرّب 5 ألعاب مختلفة', (s, f) => s.gamesPlayed, 5),
-  Ach('g15', 'هاوي ألعاب', 'جرّب 15 لعبة مختلفة', (s, f) => s.gamesPlayed, 15),
-  Ach('g30', 'خبير الألعاب', 'جرّب 30 لعبة مختلفة', (s, f) => s.gamesPlayed, 30),
-  Ach('t60', 'ساعة لعب', 'العب ساعة إجمالاً', (s, f) => s.totalSeconds ~/ 60, 60),
-  Ach('t600', 'مدمن ألعاب', 'العب 10 ساعات إجمالاً', (s, f) => s.totalSeconds ~/ 60, 600),
-  Ach('s3', 'ثلاثة أيام', 'العب 3 أيام متتالية', (s, f) => s.bestStreak, 3),
-  Ach('s7', 'أسبوع كامل', 'العب 7 أيام متتالية', (s, f) => s.bestStreak, 7),
-  Ach('s30', 'شهر من المتعة', 'العب 30 يوماً متتالياً', (s, f) => s.bestStreak, 30),
-  Ach('n25', 'عودة دائمة', 'افتح 25 جلسة لعب', (s, f) => s.sessions, 25),
-  Ach('f5', 'جامع المفضلة', 'أضف 5 ألعاب إلى المفضلة', (s, f) => f, 5),
+  Ach('first', 'أول لعبة', 'افتح أي لعبة', (s, f) => s.gamesPlayed, 1, Icons.sports_esports),
+  Ach('g5', 'مستكشف', 'جرّب 5 ألعاب مختلفة', (s, f) => s.gamesPlayed, 5, Icons.explore),
+  Ach('g15', 'هاوي ألعاب', 'جرّب 15 لعبة مختلفة', (s, f) => s.gamesPlayed, 15, Icons.videogame_asset),
+  Ach('g30', 'خبير الألعاب', 'جرّب 30 لعبة مختلفة', (s, f) => s.gamesPlayed, 30, Icons.workspace_premium),
+  Ach('t60', 'ساعة لعب', 'العب ساعة إجمالاً', (s, f) => s.totalSeconds ~/ 60, 60, Icons.timer),
+  Ach('t600', 'مدمن ألعاب', 'العب 10 ساعات إجمالاً', (s, f) => s.totalSeconds ~/ 60, 600, Icons.whatshot),
+  Ach('s3', 'ثلاثة أيام', 'العب 3 أيام متتالية', (s, f) => s.bestStreak, 3, Icons.local_fire_department),
+  Ach('s7', 'أسبوع كامل', 'العب 7 أيام متتالية', (s, f) => s.bestStreak, 7, Icons.calendar_month),
+  Ach('s30', 'شهر من المتعة', 'العب 30 يوماً متتالياً', (s, f) => s.bestStreak, 30, Icons.emoji_events),
+  Ach('n25', 'عودة دائمة', 'افتح 25 جلسة لعب', (s, f) => s.sessions, 25, Icons.repeat),
+  Ach('f5', 'جامع المفضلة', 'أضف 5 ألعاب إلى المفضلة', (s, f) => f, 5, Icons.bookmarks),
 ];
 
 /// يكتشف الإنجازات الجديدة ويعرض إشعاراً صغيراً فوق الشاشة (محلي بالكامل).
@@ -120,7 +121,7 @@ class _Toast extends StatelessWidget {
                 border: Border.all(color: AppColors.yellowLabel, width: 1.5),
               ),
               child: Row(children: [
-                const Icon(Icons.military_tech, color: AppColors.yellowLabel, size: 34),
+                Icon(a.icon, color: AppColors.yellowLabel, size: 34),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [

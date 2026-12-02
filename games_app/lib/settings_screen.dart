@@ -15,6 +15,7 @@ import 'error_reporter.dart';
 import 'glow_button.dart';
 import 'lang_picker.dart';
 import 'sound_fx.dart';
+import 'ui_icons.dart';
 import 'l10n.dart';
 
 /// يقابل SettingsScreen.gd/.tscn — النقاط، التواصل، المشاركة، الملاحظات، وإعلان المكافأة.
@@ -140,14 +141,14 @@ class SettingsScreen extends StatelessWidget {
             const SizedBox(height: 44),
             _section('الدعم والمشاركة'),
             _group([
-              _item(Icons.support_agent, 'تواصل معنا للدعم الفني', () => _contact(ctx)),
-              _item(Icons.share, 'شارك التطبيق مع أصدقائك', () => _share(ctx)),
-              _item(Icons.bug_report, 'هل واجهت مشكلة؟ رأيك يهمنا', () => _feedback(ctx)),
+              _item(KIcons.headsetGear, 'تواصل معنا للدعم الفني', () => _contact(ctx)),
+              _item(const KPair(KIcons.shareOutline, KIcons.share), 'شارك التطبيق مع أصدقائك', () => _share(ctx)),
+              _item(const KPair(KIcons.help, KIcons.helpAlt), 'هل واجهت مشكلة؟ رأيك يهمنا', () => _feedback(ctx)),
             ]),
             const SizedBox(height: 40),
             _section('معلومات'),
             _group([
-              _item(Icons.gavel, 'الشروط والخصوصية', () => _legal(ctx)),
+              _item(KIcons.gavel, 'الشروط والخصوصية', () => _legal(ctx)),
               _item(Icons.groups, 'حقوق الألعاب والمطورين', () => _credits(ctx)),
             ]),
             const SizedBox(height: 40),
@@ -287,17 +288,21 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  Widget _iconCircle(IconData icon) => Container(
+  Widget _iconCircle(Object icon) => icon is KPair
+      ? SizedBox(width: 84, height: 84, child: KIconPress(icon, 84))
+      : icon is String
+      ? SizedBox(width: 84, height: 84, child: KIcon(icon, 84))
+      : Container(
         width: 84,
         height: 84,
         decoration: const BoxDecoration(
           shape: BoxShape.circle,
           gradient: LinearGradient(colors: [Color(0xFFC21AE0), Color(0xFF6A0DAD)], begin: Alignment.topRight, end: Alignment.bottomLeft),
         ),
-        child: Icon(icon, color: Colors.white, size: 46),
+        child: Icon(icon as IconData, color: Colors.white, size: 46),
       );
 
-  Widget _item(IconData icon, String text, VoidCallback onTap) {
+  Widget _item(Object icon, String text, VoidCallback onTap) {
     return GlowButton(
       onTap: onTap,
       child: Container(
@@ -324,7 +329,7 @@ class SettingsScreen extends StatelessWidget {
           color: Colors.transparent,
           padding: const EdgeInsets.symmetric(horizontal: 30),
           child: Row(children: [
-            _iconCircle(on ? Icons.volume_up : Icons.volume_off),
+            _iconCircle(on ? KIcons.vol2 : KIcons.volMute),
             const SizedBox(width: 26),
             Expanded(
               child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [

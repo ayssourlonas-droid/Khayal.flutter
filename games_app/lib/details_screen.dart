@@ -16,6 +16,7 @@ import 'player_points.dart';
 import 'design.dart';
 import 'glow_button.dart';
 import 'sound_fx.dart';
+import 'ui_icons.dart';
 import 'nav.dart';
 import 'game_screen.dart';
 import 'settings_screen.dart';
@@ -524,9 +525,9 @@ class _DetailsScreenState extends State<DetailsScreen> with SingleTickerProvider
 
   // ───── شريط الأدوات (ينزلق من الزر أعلى اليسار) ─────
 
-  List<(IconData, String, VoidCallback)> get _tools => [
+  List<(Object, String, VoidCallback)> get _tools => [
         (Icons.flag_rounded, 'إبلاغ', _report),
-        (Icons.ios_share_rounded, 'مشاركة', _shareApp),
+        (const KPair(KIcons.shareOutline, KIcons.share), 'مشاركة', _shareApp),
       ];
 
   Widget _toolsBar() {
@@ -609,7 +610,9 @@ class _DetailsScreenState extends State<DetailsScreen> with SingleTickerProvider
                               child: SizedBox(
                                 width: btn,
                                 height: 100,
-                                child: Icon(t.$1, size: 60, color: Colors.white),
+                                child: t.$1 is KPair
+                                    ? KIconPress(t.$1 as KPair, 78)
+                                    : (t.$1 is String ? KIcon(t.$1 as String, 78) : Icon(t.$1 as IconData, size: 60, color: Colors.white)),
                               ),
                             ),
                         ],

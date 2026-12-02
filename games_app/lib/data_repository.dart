@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_state.dart';
 import 'config.dart';
+import 'data_fetch.dart';
 import 'game_library.dart';
 
 /// يقابل منطق MovieLoader.gd للبيانات: ذاكرة ← قرص ← شبكة، مع تحديث صامت بالخلفية.
@@ -63,9 +64,8 @@ class DataRepository {
 
   static Future<List<Map<String, dynamic>>?> _fetchNetwork(String category) async {
     try {
-      final url = '${urlFor(category)}?v=${DateTime.now().millisecondsSinceEpoch}';
-      final res = await http.get(Uri.parse(url)).timeout(_timeout);
-      if (res.statusCode != 200) return null;
+      final res = await DataFetch.get(urlFor(category), timeout: _timeout);
+      if (res == null) return null;
       final data = jsonDecode(utf8.decode(res.bodyBytes));
       if (data is! List) return null; // يجب أن يكون JSON مصفوفة
       return GameLibrary.filterValid(data);

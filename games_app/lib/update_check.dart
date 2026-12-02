@@ -1,15 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'alert_popup.dart';
 import 'app_state.dart';
 import 'config.dart';
+import 'data_fetch.dart';
 
 /// فحص التحديث ونافذة «قيد التطوير» للشاشة الرئيسية — استُخرجا من home_screen.dart كما هما.
 /// الاستعمال: `class _HomeScreenState extends State<HomeScreen> with UpdateCheckMixin`
@@ -42,20 +41,9 @@ mixin UpdateCheckMixin<T extends StatefulWidget> on State<T> {
   bool _devOpen = false;
 
   Future<void> checkForUpdate() async {
-    http.Response res;
-    try {
-      res = await http
-          .get(Uri.parse('${Config.versionCheckUrl}?t=${DateTime.now().millisecondsSinceEpoch ~/ 1000}'))
-          .timeout(const Duration(seconds: 15));
-    } on SocketException {
-      return; // لا إنترنت: تجاهل صامت
-    } on TimeoutException {
-      return;
-    } on HandshakeException {
-      return;
-    } catch (_) {
-      return;
-    }
+    // raw.githubusercontent قد يحدّ الطلبات (429): DataFetch يجرّب النسخة الاحتياطية، وإن فشل الاثنان نتجاهل بصمت
+    final res = await DataFetch.get(Config.versionCheckUrl);
+    if (res == null) return;
     if (!mounted) return;
     if (res.statusCode != 200) return _showCheckFailed();
     dynamic parsed;
