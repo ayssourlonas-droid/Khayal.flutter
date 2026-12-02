@@ -217,6 +217,63 @@ class _FilmDetailsScreenState extends State<FilmDetailsScreen> with SingleTicker
     super.dispose();
   }
 
+  // ───── المسلسلات: اختيار الحلقة ─────
+  Future<FilmEpisode?> _pickEpisode() async {
+    final eps = film.episodes;
+    if (eps.isEmpty) return null;
+    String last = '';
+    try {
+      final sp = await SharedPreferences.getInstance();
+      last = sp.getString('film_last_ep_${FilmConfig.key(film)}') ?? '';
+    } catch (_) {}
+    final seasons = {for (final e in eps) e.season}.toList()..sort();
+    var season = eps.firstWhere((e) => e.key == last, orElse: () => eps.first).season;
+    if (!mounted) return null;
+    return showModalBottomSheet<FilmEpisode>(
+      context: context,
+      backgroundColor: const Color(0xFF14142B),
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setS) {
+        final list = eps.where((e) => e.season == season).toList();
+        return SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.75),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const SizedBox(height: 12),
+              if (seasons.length > 1)
+                SizedBox(
+                  height: 44,
+                  child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
+                    for (final s in seasons)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          label: Text('الموسم $s'),
+                          selected: s == season,
+                          onSelected: (_) => setS(() => season = s),
+                        ),
+                      ),
+                  ]),
+                ),
+              Flexible(
+                child: ListView(shrinkWrap: true, children: [
+                  for (final e in list)
+                    ListTile(
+                      leading: Icon(e.key == last ? Icons.history : Icons.play_circle_outline, color: Colors.white70),
+                      title: Text(e.label),
+                      subtitle: e.minutes > 0 ? Text('${e.minutes} د') : null,
+                      onTap: () => Navigator.pop(ctx, e),
+                    ),
+                ]),
+              ),
+              const SizedBox(height: 8),
+            ]),
+          ),
+        );
+      }),
+    );
+  }
+
   // ───── التشغيل ─────
   Future<void> _play() async {
     // فيلم بلا رابط فيديو https لا يُشغَّل
@@ -230,7 +287,15 @@ class _FilmDetailsScreenState extends State<FilmDetailsScreen> with SingleTicker
       return;
     }
     SoundFx.instance.play(Sfx.confirm);
-    FilmState.currentVideoUrl = ((details['video_url']) ?? '').toString().trim();
+    if (film.isSeries) {
+      final ep = await _pickEpisode();
+      if (ep == null || !mounted) return;
+      FilmState.currentEpisode = ep.raw;
+      FilmState.currentVideoUrl = ep.url;
+    } else {
+      FilmState.currentEpisode = null;
+      FilmState.currentVideoUrl = ((details['video_url']) ?? '').toString().trim();
+    }
     FilmState.lastWatched = film;
     // إعلان بيني ثم المشغّل (نفس مسار تشغيل الألعاب)
     AdsManager.instance.showInterstitialThen(() => Nav.push(const FilmPlayerScreen()));

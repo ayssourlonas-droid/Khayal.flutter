@@ -86,11 +86,11 @@ class ErrorReporter {
 
   /// رسالة عادية كمخرجات Godot: تحذير أو خطأ تعاملتَ معه ولا تريد أن يضيع. level: info | warning | error.
   /// الاستعمال: `ErrorReporter.log('تعذّر تحميل صورة اللعبة', level: 'warning');`
-  static Future<void> log(String message, {String level = 'warning', bool force = false}) async {
-    await _submit('Log.$level', _clean(message, 300), _stack(StackTrace.current), false, force);
+  static Future<void> log(String message, {String level = 'warning', bool force = false, String? ctx}) async {
+    await _submit('Log.$level', _clean(message, 300), _stack(StackTrace.current), false, force, ctx: ctx);
   }
 
-  static Future<void> _submit(String type, String msg, String st, bool fatal, bool force) async {
+  static Future<void> _submit(String type, String msg, String st, bool fatal, bool force, {String? ctx}) async {
     force = force || forceNext;
     forceNext = false;
     if (_inside || kDebugMode || Config.statsUrl.trim().isEmpty) return;
@@ -128,7 +128,7 @@ class ErrorReporter {
         'type': type,
         'msg': msg,
         'stack': st,
-        'ctx': _clean('${g['id'] ?? ''}', 80),
+        'ctx': _clean(ctx ?? '${g['id'] ?? ''}', 80),
         'android': _clean(android, 40),
         'model': _clean(model, 60),
         'fatal': fatal,

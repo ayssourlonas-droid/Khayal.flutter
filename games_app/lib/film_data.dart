@@ -33,6 +33,10 @@ class FilmLibrary {
 
   /// يرجع "" إذا كان الفيلم سليماً، وإلا نص يشرح السبب.
   static String validate(Map<String, dynamic> film) {
+    // مسلسل: يكفي حلقة واحدة صالحة (رابط https). فيلم: رابط الفيديو الرئيسي.
+    if (film.isSeries) {
+      return film.episodes.isEmpty ? 'مسلسل بلا حلقة صالحة (رابط https)' : '';
+    }
     final d = _map(film['details_scene']);
     final videoUrl = (d['video_url'] ?? '').toString().trim();
     if (!videoUrl.startsWith('https://')) return 'رابط الفيديو مفقود أو ليس https';
@@ -103,6 +107,50 @@ extension FilmTracks on Map<String, dynamic> {
   }
 }
 
+/// حلقة من مسلسل: {season, episode, title_ar, title_en, video_url, duration_min, audio_tracks, subtitle_tracks}.
+/// المسلسل سجل واحد في data_films.json فيه type = "series" وقائمة episodes.
+class FilmEpisode {
+  final int season;
+  final int number;
+  final String title;
+  final String url;
+  final int minutes;
+  final List<FilmTrack> audio;
+  final List<FilmTrack> subs;
+  final Map<String, dynamic> raw;
+  const FilmEpisode(this.season, this.number, this.title, this.url, this.minutes, this.audio, this.subs, this.raw);
+
+  /// null إن لم تكن صالحة (رابط https مطلوب).
+  static FilmEpisode? fromMap(dynamic v) {
+    if (v is! Map) return null;
+    final m = Map<String, dynamic>.from(v);
+    final url = (m['video_url'] ?? '').toString().trim();
+    if (!url.startsWith('https://')) return null;
+    final s = int.tryParse('${m['season'] ?? 1}') ?? 1;
+    final n = int.tryParse('${m['episode'] ?? m['number'] ?? 0}') ?? 0;
+    final title = (m['title_ar'] ?? m['title_en'] ?? '').toString().trim();
+    return FilmEpisode(s < 1 ? 1 : s, n, title, url, int.tryParse('${m['duration_min'] ?? 0}') ?? 0,
+        FilmTrack.parse(m['audio_tracks']), FilmTrack.parse(m['subtitle_tracks']), m);
+  }
+
+  String get label => 'الحلقة $number${title.isEmpty ? '' : ' — $title'}';
+  String get key => 's${season}e$number';
+}
+
+extension FilmSeries on Map<String, dynamic> {
+  /// مسلسل إن كان type = series أو فيه قائمة episodes.
+  bool get isSeries => this['type'] == 'series' || (this['episodes'] is List && (this['episodes'] as List).isNotEmpty);
+
+  /// الحلقات الصالحة مرتبة (الموسم ثم رقم الحلقة).
+  List<FilmEpisode> get episodes {
+    final l = this['episodes'];
+    if (l is! List) return const [];
+    final out = <FilmEpisode>[for (final e in l) if (FilmEpisode.fromMap(e) != null) FilmEpisode.fromMap(e)!];
+    out.sort((a, b) => a.season != b.season ? a.season.compareTo(b.season) : a.number.compareTo(b.number));
+    return out;
+  }
+}
+
 /// حالة الجلسة (تقابل AppState لكن للأفلام فقط).
 class FilmState {
   FilmState._();
@@ -118,6 +166,9 @@ class FilmState {
 
   static Map<String, dynamic>? lastWatched;
   static String currentVideoUrl = '';
+
+  /// الحلقة الجاري تشغيلها (للمسلسلات)؛ null للأفلام.
+  static Map<String, dynamic>? currentEpisode;
 }
 
 /// ذاكرة ← قرص ← شبكة، مع تحديث صامت بالخلفية (نفس منطق DataRepository للألعاب).

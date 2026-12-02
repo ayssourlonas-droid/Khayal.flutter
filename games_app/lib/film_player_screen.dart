@@ -4,10 +4,12 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'l10n.dart';
 import 'ads_manager.dart';
+import 'error_reporter.dart';
 import 'film_data.dart';
 import 'film_player_widgets.dart';
 import 'ui_icons.dart';
@@ -29,7 +31,8 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
   final List<StreamSubscription> _subs = [];
 
   late final Map<String, dynamic> _film = FilmState.currentFilm;
-  late final String _id = FilmConfig.key(_film);
+  late final FilmEpisode? _ep = FilmState.currentEpisode == null ? null : FilmEpisode.fromMap(FilmState.currentEpisode);
+  late final String _id = FilmConfig.key(_film) + (_ep == null ? '' : '_${_ep!.key}');
   late final String _url = FilmState.currentVideoUrl;
 
   Duration _pos = Duration.zero, _dur = Duration.zero, _buf = Duration.zero;
@@ -53,8 +56,8 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
   String _subText = '';
   bool _subOn = true, _stylePanel = false;
   // مسارات منفصلة: الفيديو صورة فقط، والصوت والترجمة ملفات مستقلة (توفير للمساحة)
-  late final List<FilmTrack> _audios = _film.audioTracks;
-  late final List<FilmTrack> _subTracks = _film.subtitleTracks;
+  late final List<FilmTrack> _audios = (_ep != null && _ep!.audio.isNotEmpty) ? _ep!.audio : _film.audioTracks;
+  late final List<FilmTrack> _subTracks = (_ep != null && _ep!.subs.isNotEmpty) ? _ep!.subs : _film.subtitleTracks;
   int _audioIdx = -1; // -1 = صوت الملف نفسه (إن وُجد)
   int _subIdx = -1; // -1 = بدون ترجمة
 
@@ -97,12 +100,21 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
         _errDetail = detail;
       });
     }
+    // بلاغ مجهول إلى شاشة الأخطاء في المتحكم: رقم الفيلم ومضيف الرابط فقط (لا الرابط كاملاً)
+    final id = '${FilmState.currentFilm['id'] ?? ''}';
+    final host = Uri.tryParse(_url)?.host ?? '';
+    final epk = _ep == null ? '' : ' ${_ep!.key}';
+    ErrorReporter.log('مشغّل الفيلم $id$epk ($host): $detail', level: 'error', ctx: 'film:$id$epk $host');
   }
 
   Future<void> _start() async {
     if (!_url.startsWith('https://')) {
       setState(() => _error = 'رابط الفيلم غير صالح');
       return;
+    }
+    if (_ep != null) {
+      // آخر حلقة شاهدتها (لتمييزها في قائمة الحلقات)
+      SharedPreferences.getInstance().then((p) => p.setString('film_last_ep_${FilmConfig.key(_film)}', _ep!.key)).catchError((_) => false);
     }
     final saved = await FilmPlayerPrefs.loadPos(_id);
     try {
@@ -149,6 +161,7 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
           _controls = true;
         });
         FilmPlayerPrefs.savePos(_id, 0); // انتهى: لا استئناف
+        if (_nextEpisode != null) Future.delayed(const Duration(seconds: 3), _goNext); // المسلسل: الحلقة التالية
       }),
       s.error.listen((e) {
         if (!mounted || e.isEmpty) return;
@@ -168,6 +181,23 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
     ]);
     // حفظ موضع الاستئناف كل 5 ثوانٍ
     _saveTimer = Timer.periodic(const Duration(seconds: 5), (_) => _savePos());
+  }
+
+  /// الحلقة التالية في المسلسل (null للأفلام أو آخر حلقة).
+  FilmEpisode? get _nextEpisode {
+    final e = _ep;
+    if (e == null) return null;
+    final all = _film.episodes;
+    final i = all.indexWhere((x) => x.key == e.key);
+    return (i >= 0 && i + 1 < all.length) ? all[i + 1] : null;
+  }
+
+  void _goNext() {
+    final n = _nextEpisode;
+    if (n == null || !mounted || !_ended) return; // أُعيد التشغيل أو غادر المستخدم
+    FilmState.currentEpisode = n.raw;
+    FilmState.currentVideoUrl = n.url;
+    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const FilmPlayerScreen()));
   }
 
   void _savePos() {
@@ -370,10 +400,11 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
   // ───── الواجهة ─────
   @override
   Widget build(BuildContext context) {
-    final title = (FilmState.currentFilm['main_scene'] is Map
-            ? (FilmState.currentFilm['main_scene']['title_ar'] ?? '')
-            : '')
-        .toString();
+    final title = ((FilmState.currentFilm['main_scene'] is Map
+                ? (FilmState.currentFilm['main_scene']['title_ar'] ?? '')
+                : '')
+            .toString()) +
+        (_ep == null ? '' : ' — ${_ep!.label}');
     final ratio = _dragging
         ? _dragRatio
         : (_dur.inMilliseconds <= 0 ? 0.0 : _pos.inMilliseconds / _dur.inMilliseconds);
