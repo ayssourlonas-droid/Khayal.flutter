@@ -101,6 +101,13 @@ class FilmSearchApi {
     'animationandcartoons': 'رسوم متحركة',
     'classic_tv': 'تلفزيون كلاسيكي (مسلسلات)',
     'opensource_movies': 'مجتمع (مقاطع المستخدمين)',
+    // مجموعات إضافية (معرّفاتها من المعرفة العامة؛ المعرّف الخاطئ يرجع بلا نتائج دون ضرر)
+    'prelinger': 'Prelinger (أفلام قديمة)',
+    'silent_films': 'أفلام صامتة',
+    'film_noir': 'فيلم نوار',
+    'SciFi_Horror': 'خيال علمي ورعب',
+    'FedFlix': 'الحكومة الأمريكية (FedFlix)',
+    'nasa': 'NASA',
   };
 
   // ───────────── Internet Archive ─────────────

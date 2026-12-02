@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'actions_api.dart';
 import 'film_consts.dart';
+import 'film_provenance.dart';
 import 'github.dart';
 import 'image_field.dart';
 import 'license_detect.dart';
@@ -17,6 +18,26 @@ class _TrackRow {
   void dispose() {
     title.dispose();
     url.dispose();
+  }
+}
+
+/// حلقة من مسلسل: موسم + رقم + اسم + رابط + مدة + مساراتها المنفصلة.
+class _EpRow {
+  final season = TextEditingController(text: '1');
+  final number = TextEditingController();
+  final titleAr = TextEditingController();
+  final video = TextEditingController();
+  final minutes = TextEditingController();
+  final List<_TrackRow> audios = [];
+  final List<_TrackRow> subs = [];
+  Map<String, dynamic> orig = {};
+  void dispose() {
+    for (final c in [season, number, titleAr, video, minutes]) {
+      c.dispose();
+    }
+    for (final r in [...audios, ...subs]) {
+      r.dispose();
+    }
   }
 }
 
@@ -50,6 +71,11 @@ class _FilmFormScreenState extends State<FilmFormScreen> {
   String license = allowedFilmLicenses.first;
   final List<_TrackRow> _audios = [];
   final List<_TrackRow> _subs = [];
+  ProvResult? _prov;
+  bool _provBusy = false;
+  bool _series = false;
+  bool _fillBusy = false;
+  final List<_EpRow> _eps = [];
 
   Map<String, dynamic> _orig = {};
   bool get _isNew => widget.item == null;
@@ -73,6 +99,9 @@ class _FilmFormScreenState extends State<FilmFormScreen> {
   void dispose() {
     for (final r in [..._audios, ..._subs]) {
       r.dispose();
+    }
+    for (final e in _eps) {
+      e.dispose();
     }
     super.dispose();
   }
@@ -111,6 +140,23 @@ class _FilmFormScreenState extends State<FilmFormScreen> {
     licenseUrl.text = '${d['license_url'] ?? ''}';
     final lic = '${d['license'] ?? ''}';
     if (allowedFilmLicenses.contains(lic)) license = lic;
+    _series = it['type'] == 'series';
+    final epsSrc = it['episodes'];
+    if (epsSrc is List) {
+      for (final x in epsSrc) {
+        final m = _m(x);
+        final r = _EpRow();
+        r.orig = Map<String, dynamic>.from(m);
+        r.season.text = '${m['season'] ?? 1}';
+        r.number.text = '${m['episode'] ?? ''}';
+        r.titleAr.text = '${m['title_ar'] ?? ''}';
+        r.video.text = '${m['video_url'] ?? ''}';
+        r.minutes.text = '${m['duration_min'] ?? ''}';
+        _fillTracks(r.audios, m['audio_tracks']);
+        _fillTracks(r.subs, m['subtitle_tracks']);
+        _eps.add(r);
+      }
+    }
     _fillTracks(_audios, d['audio_tracks']);
     // الترجمة القديمة subtitle_url تُعرض كمسار واحد
     _fillTracks(_subs, d['subtitle_tracks']);
@@ -161,7 +207,7 @@ class _FilmFormScreenState extends State<FilmFormScreen> {
     d['audio_tracks'] = _tracksOut(_audios);
     d['subtitle_tracks'] = _tracksOut(_subs);
     d.remove('subtitle_url'); // استُبدل بـ subtitle_tracks
-    return {
+    final out = <String, dynamic>{
       ..._orig,
       'id': int.tryParse(id.text.trim()) ?? 0,
       'release_year': year.text.trim(),
@@ -169,6 +215,221 @@ class _FilmFormScreenState extends State<FilmFormScreen> {
       'main_scene': main,
       'details_scene': d,
     };
+    if (_series) {
+      out['type'] = 'series';
+      out['episodes'] = [
+        for (final r in _eps)
+          {
+            ...r.orig,
+            'season': int.tryParse(r.season.text.trim()) ?? 0,
+            'episode': int.tryParse(r.number.text.trim()) ?? 0,
+            'title_ar': r.titleAr.text.trim(),
+            'video_url': r.video.text.trim(),
+            'duration_min': int.tryParse(r.minutes.text.trim()) ?? 0,
+            'audio_tracks': _tracksOut(r.audios),
+            'subtitle_tracks': _tracksOut(r.subs),
+          }
+      ];
+    } else {
+      out.remove('type');
+      out.remove('episodes');
+    }
+    return out;
+  }
+
+  // ───── المسلسلات ─────
+  void _addEp() {
+    final r = _EpRow();
+    if (_eps.isEmpty) {
+      r.number.text = '1';
+    } else {
+      r.season.text = _eps.last.season.text;
+      r.number.text = '${(int.tryParse(_eps.last.number.text) ?? 0) + 1}';
+    }
+    setState(() => _eps.add(r));
+  }
+
+  Future<void> _bulkAdd() async {
+    final urls = TextEditingController();
+    final season = TextEditingController(text: _eps.isEmpty ? '1' : _eps.last.season.text);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('إضافة عدة حلقات'),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(controller: season, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'الموسم')),
+            const SizedBox(height: 8),
+            TextField(controller: urls, maxLines: 8, decoration: const InputDecoration(labelText: 'رابط لكل سطر (https)')),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('إضافة')),
+        ],
+      ),
+    );
+    final s = int.tryParse(season.text.trim()) ?? 1;
+    final lines = urls.text.split('\n').map((e) => e.trim()).where((e) => e.startsWith('https://')).toList();
+    urls.dispose();
+    season.dispose();
+    if (ok != true || lines.isEmpty) return;
+    var n = 0;
+    for (final e in _eps) {
+      if ((int.tryParse(e.season.text) ?? 1) == s) {
+        final v = int.tryParse(e.number.text) ?? 0;
+        if (v > n) n = v;
+      }
+    }
+    setState(() {
+      for (final u in lines) {
+        final r = _EpRow();
+        r.season.text = '$s';
+        r.number.text = '${++n}';
+        r.video.text = u;
+        _eps.add(r);
+      }
+    });
+  }
+
+  Widget _epCard(int i) {
+    final r = _eps[i];
+    return Card(
+      color: Pal.surface,
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ExpansionTile(
+        title: Text('موسم ${r.season.text} • حلقة ${r.number.text}${r.titleAr.text.isEmpty ? '' : ' — ${r.titleAr.text}'}'),
+        childrenPadding: const EdgeInsets.all(10),
+        children: [
+          Row(children: [
+            Expanded(child: field(r.season, 'الموسم', type: TextInputType.number)),
+            const SizedBox(width: 10),
+            Expanded(child: field(r.number, 'الحلقة', type: TextInputType.number)),
+            const SizedBox(width: 10),
+            Expanded(child: field(r.minutes, 'دقيقة', type: TextInputType.number)),
+          ]),
+          field(r.titleAr, 'اسم الحلقة'),
+          field(r.video, 'رابط الحلقة https://...', type: TextInputType.url),
+          _tracksEditor('أصوات الحلقة', Icons.audiotrack, Pal.lime, r.audios, 'رابط الصوت https://...'),
+          _tracksEditor('ترجمات الحلقة', Icons.closed_caption, Pal.warn, r.subs, 'رابط الترجمة https://...'),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: _busy ? null : () => _translateDialog(ep: r),
+              icon: const Icon(Icons.translate),
+              label: const Text('ترجمة آلية لهذه الحلقة'),
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: () => setState(() => _eps.removeAt(i).dispose()),
+              icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+              label: const Text('حذف الحلقة'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _episodesUi() => [
+        sectionHeader('الحلقات (${_eps.length})', Icons.video_library, Pal.ok),
+        for (var i = 0; i < _eps.length; i++) _epCard(i),
+        Row(children: [
+          Expanded(child: OutlinedButton.icon(onPressed: _addEp, icon: const Icon(Icons.add), label: const Text('حلقة'))),
+          const SizedBox(width: 8),
+          Expanded(child: OutlinedButton.icon(onPressed: _bulkAdd, icon: const Icon(Icons.playlist_add), label: const Text('عدة حلقات'))),
+        ]),
+        const Padding(
+          padding: EdgeInsets.only(top: 6),
+          child: Text('الترجمة الآلية لكل حلقة من بطاقتها (احفظ المسلسل أولاً). تُضاف إلى الحلقة المحددة.', style: TextStyle(fontSize: 12, color: Colors.white54)),
+        ),
+      ];
+
+  // ───── ملء تلقائي من TMDB / Wikidata ─────
+  Future<void> _autofill() async {
+    final t = titleEn.text.trim().isNotEmpty ? titleEn.text.trim() : titleAr.text.trim();
+    if (t.isEmpty) {
+      toast(context, 'أدخل اسم العمل بالإنجليزية أولاً', error: true);
+      return;
+    }
+    setState(() => _fillBusy = true);
+    FilmMeta? m;
+    try {
+      m = await FilmMetaLookup.lookup(title: t, year: year.text).timeout(const Duration(seconds: 40));
+    } catch (e) {
+      if (mounted) toast(context, 'تعذّر البحث: $e', error: true);
+    }
+    if (!mounted) return;
+    setState(() => _fillBusy = false);
+    if (m == null || m.isEmpty) {
+      toast(context, 'لم أجد نتيجة مطابقة (جرّب الاسم الإنجليزي الدقيق والسنة)');
+      return;
+    }
+    final meta = m;
+    final lines = [
+      'المصدر: ${meta.source}${meta.isTv ? ' (مسلسل)' : ''}',
+      if (meta.titleAr.isNotEmpty) 'الاسم العربي: ${meta.titleAr}',
+      if (meta.titleEn.isNotEmpty) 'الاسم الإنجليزي: ${meta.titleEn}',
+      if (meta.year.isNotEmpty) 'السنة: ${meta.year}',
+      if (meta.minutes > 0) 'المدة: ${meta.minutes} د',
+      if (meta.tags.isNotEmpty) 'التصنيفات: ${meta.tags.join(', ')}',
+      if (meta.overviewAr.isNotEmpty) 'القصة: ${meta.overviewAr.length > 120 ? '${meta.overviewAr.substring(0, 120)}…' : meta.overviewAr}',
+    ];
+    final mode = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('بيانات مقترحة'),
+        content: SingleChildScrollView(child: Text(lines.join('\n'))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('إلغاء')),
+          TextButton(onPressed: () => Navigator.pop(c, 'empty'), child: const Text('املأ الفارغ فقط')),
+          FilledButton(onPressed: () => Navigator.pop(c, 'all'), child: const Text('استبدل الكل')),
+        ],
+      ),
+    );
+    if (mode == null || !mounted) return;
+    void put(TextEditingController c, String v) {
+      if (v.isEmpty) return;
+      if (mode == 'all' || c.text.trim().isEmpty) c.text = v;
+    }
+
+    setState(() {
+      put(titleAr, meta.titleAr);
+      put(titleEn, meta.titleEn);
+      put(year, meta.year);
+      put(desc, meta.overviewAr);
+      if (meta.minutes > 0) put(minutes, '${meta.minutes}');
+      if (meta.tags.isNotEmpty) put(tags, meta.tags.join(', '));
+    });
+    if (meta.isTv && !_series) toast(context, 'العمل مسلسل: فعّل «مسلسل» وأضف الحلقات');
+  }
+
+  Future<ProvResult?> _runProv() async {
+    final t = titleEn.text.trim().isNotEmpty ? titleEn.text.trim() : titleAr.text.trim();
+    if (t.isEmpty) return null;
+    try {
+      return await Provenance.check(
+        title: t,
+        year: year.text,
+        declared: license,
+        extraText: '${desc.text} ${credit.text} ${source.text} ${titleAr.text}',
+      ).timeout(const Duration(seconds: 40));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _checkProv() async {
+    setState(() => _provBusy = true);
+    final r = await _runProv();
+    if (!mounted) return;
+    setState(() {
+      _prov = r;
+      _provBusy = false;
+    });
+    if (r == null) toast(context, 'أدخل اسم الفيلم أولاً (أو تعذّر الفحص)', error: true);
   }
 
   Future<void> _save() async {
@@ -181,6 +442,21 @@ class _FilmFormScreenState extends State<FilmFormScreen> {
     if ((item['id'] as int) <= 0) {
       toast(context, 'رقم ID غير صالح', error: true);
       return;
+    }
+    // فحص المصدر قبل الرفع: الأحمر يحتاج تأكيداً صريحاً
+    setState(() {
+      _busy = true;
+      _status = 'فحص المصدر...';
+    });
+    final pr = await _runProv();
+    if (!mounted) return;
+    _prov = pr;
+    if (pr != null && pr.level == ProvLevel.red) {
+      final go = await confirm(context, '🔴 فحص المصدر: خطر حقوق نشر', '${pr.reasons.join('\n')}\n\nنشره قد ينتهك حقوق نشر. هل ترفعه رغم ذلك؟', ok: 'ارفع رغم ذلك');
+      if (!go) {
+        if (mounted) setState(() => _busy = false);
+        return;
+      }
     }
     setState(() {
       _busy = true;
@@ -274,16 +550,16 @@ class _FilmFormScreenState extends State<FilmFormScreen> {
   }
 
   /// ترجمة آلية على GitHub (workflow: translate-subs.yml): المصدر ملف ترجمة أو صوت، واللغات الهدف تختارها.
-  Future<void> _translateDialog() async {
+  Future<void> _translateDialog({_EpRow? ep}) async {
     final id0 = id.text.trim();
     if (int.tryParse(id0) == null) {
       toast(context, 'احفظ الفيلم أولاً (يلزم رقم صالح)', error: true);
       return;
     }
     final sources = <MapEntry<String, String>>[
-      for (final r in _subs)
+      for (final r in (ep?.subs ?? _subs))
         if (r.url.text.trim().startsWith('https://')) MapEntry('ترجمة: ${filmLangs[r.lang] ?? r.lang}', r.url.text.trim()),
-      for (final r in _audios)
+      for (final r in (ep?.audios ?? _audios))
         if (r.url.text.trim().startsWith('https://')) MapEntry('صوت (تفريغ بـ Whisper): ${filmLangs[r.lang] ?? r.lang}', r.url.text.trim()),
     ];
     final custom = TextEditingController();
@@ -295,10 +571,12 @@ class _FilmFormScreenState extends State<FilmFormScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) => AlertDialog(
-          title: const Text('ترجمة آلية عبر GitHub'),
+          title: Text(ep == null ? 'ترجمة آلية عبر GitHub' : 'ترجمة آلية — موسم ${ep.season.text} حلقة ${ep.number.text}'),
           content: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('احفظ الفيلم أولاً ليُعرف السجل. قد تستغرق العملية من دقائق إلى ساعات، وتعمل في الخلفية على GitHub.',
+              Text(ep == null
+                      ? 'احفظ الفيلم أولاً ليُعرف السجل. قد تستغرق العملية من دقائق إلى ساعات، وتعمل في الخلفية على GitHub.'
+                      : 'احفظ المسلسل (مع هذه الحلقة) أولاً ليُعرف السجل. تُضاف الترجمة إلى هذه الحلقة وحدها، وقد تستغرق من دقائق إلى ساعات.',
                   style: TextStyle(fontSize: 12.5, color: Colors.white70)),
               const SizedBox(height: 10),
               if (sources.isNotEmpty)
@@ -367,6 +645,7 @@ class _FilmFormScreenState extends State<FilmFormScreen> {
         'targets': targets.join(','),
         'engine': engine,
         'whisper_model': whisper,
+        if (ep != null) 'episode': '${int.tryParse(ep.season.text.trim()) ?? 1}-${int.tryParse(ep.number.text.trim()) ?? 0}',
       });
       if (mounted) toast(context, 'بدأت الترجمة على GitHub (Actions ← Translate subtitles). تُضاف المسارات إلى الفيلم تلقائياً عند الانتهاء؛ أعد فتح الفيلم بعدها.');
     } catch (e) {
@@ -443,6 +722,16 @@ class _FilmFormScreenState extends State<FilmFormScreen> {
             Expanded(child: field(titleAr, 'اسم الفيلم (عربي)')),
           ]),
           field(titleEn, 'الاسم بالإنجليزية'),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: _fillBusy ? null : _autofill,
+              icon: _fillBusy
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.auto_fix_high),
+              label: const Text('ملء تلقائي (TMDB / Wikidata)'),
+            ),
+          ),
           Row(children: [
             Expanded(child: field(year, 'سنة الإصدار', type: TextInputType.number)),
             const SizedBox(width: 10),
@@ -459,6 +748,13 @@ class _FilmFormScreenState extends State<FilmFormScreen> {
             Expanded(child: ImageField(label: 'الخلفية', controller: bg, onChanged: () {}, aspect: 1080 / 1920, accent: const Color(0xFF26C6DA))),
           ]),
           const SizedBox(height: 14),
+          SwitchListTile(
+            value: _series,
+            onChanged: (v) => setState(() => _series = v),
+            title: const Text('مسلسل (حلقات متعددة)'),
+            subtitle: const Text('كل حلقة برابطها ومساراتها'),
+          ),
+          if (!_series) ...[
           sectionHeader('الصورة (الفيديو بلا صوت)', Icons.play_circle, Pal.ok),
           field(video, 'رابط الفيديو المباشر https://... (mp4 / webm / mkv)', type: TextInputType.url),
           const SizedBox(height: 6),
@@ -473,6 +769,7 @@ class _FilmFormScreenState extends State<FilmFormScreen> {
               label: const Text('ترجمة آلية عبر GitHub'),
             ),
           ),
+          ] else ..._episodesUi(),
           const SizedBox(height: 14),
           sectionHeader('الرخصة والاعتماد', Icons.verified_user, Pal.lime),
           field(licProbe, 'ألصق رابط الرخصة أو نصها لكشفها تلقائياً', type: TextInputType.url),
@@ -506,6 +803,15 @@ class _FilmFormScreenState extends State<FilmFormScreen> {
             onChanged: (v) => setState(() => license = v ?? license),
           ),
           _policyCard(),
+          const SizedBox(height: 6),
+          FilledButton.tonalIcon(
+            onPressed: _provBusy ? null : _checkProv,
+            icon: _provBusy
+                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.travel_explore),
+            label: const Text('فحص المصدر الأصلي (Wikidata + TMDB)'),
+          ),
+          if (_prov != null) provCard(_prov!),
           const SizedBox(height: 10),
           field(credit, 'سطر الاعتماد (المنتج/الصانع، مثل: Blender Foundation)'),
           field(source, 'رابط المصدر (صفحة الفيلم التي تثبت الرخصة)', type: TextInputType.url),

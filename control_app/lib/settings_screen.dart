@@ -33,6 +33,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final aiModel = TextEditingController(text: Store.aiModel);
   final statsUrl = TextEditingController(text: Store.statsUrl);
   final statsToken = TextEditingController(text: Store.statsToken);
+  final tmdbKey = TextEditingController(text: Store.tmdbKey);
   final cfAccount = TextEditingController(text: Store.cfAccount);
   final cfToken = TextEditingController(text: Store.cfToken);
   final cfProject = TextEditingController(text: Store.cfProject);
@@ -61,6 +62,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       'ac_branch': acBranch.text.isEmpty ? 'main' : acBranch.text,
       'stats_url': statsUrl.text,
       'stats_token': statsToken.text,
+      'tmdb_key': tmdbKey.text,
       'ai_key': aiKey.text,
       'ai_endpoint': aiUrl.text,
       'ai_model': aiModel.text,
@@ -251,6 +253,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
             _note('رابط واجهة الإحصاء في Worker (مثل https://api.games.example.com) ورمز STATS_TOKEN الذي وضعته في Cloudflare.'),
             _f(statsUrl, 'رابط الإحصاء'),
             _f(statsToken, 'STATS_TOKEN', obscure: !_show),
+          ],
+        ),
+
+        _section(
+          icon: Icons.fact_check,
+          title: 'فحص مصدر الأفلام (TMDB)',
+          color: _cCloud,
+          optional: true,
+          ready: _has([tmdbKey]),
+          children: [
+            _note('اختياري: مفتاح TMDB المجاني (themoviedb.org ← الإعدادات ← API) يضيف شركات الإنتاج والشبكات إلى فحص المصدر. '
+                'بدونه يعمل الفحص بـ Wikidata فقط. ويملأ زر «ملء تلقائي» في نموذج الفيلم (الاسم العربي والمدة والتصنيف والقصة). '
+                'This product uses the TMDB API but is not endorsed or certified by TMDB.'),
+            _f(tmdbKey, 'مفتاح TMDB (API Key)', obscure: !_show),
           ],
         ),
 

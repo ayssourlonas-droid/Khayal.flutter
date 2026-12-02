@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'film_consts.dart';
 import 'film_form_screen.dart';
 import 'film_search_screen.dart';
+import 'film_tools_screen.dart';
 import 'github.dart';
 import 'theme.dart';
 import 'ui.dart';
@@ -60,6 +61,10 @@ class _FilmsHubScreenState extends State<FilmsHubScreen> {
                 await Navigator.push(context, MaterialPageRoute(builder: (_) => const FilmSearchScreen()));
                 if (mounted) _load();
               }),
+          IconButton(
+              tooltip: 'معالجة الفيديو (Kaggle)',
+              icon: const Icon(Icons.movie_filter),
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FilmToolsScreen()))),
           IconButton(tooltip: 'تحديث', icon: const Icon(Icons.refresh), onPressed: _load)],
       ),
       floatingActionButton: FloatingActionButton.extended(

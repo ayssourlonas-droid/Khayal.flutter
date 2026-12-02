@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'film_form_screen.dart';
 import 'film_search_api.dart';
 import 'license_policy.dart';
+import 'film_provenance.dart';
 import 'theme.dart';
 import 'ui.dart';
 
@@ -22,6 +23,25 @@ class _FilmSearchScreenState extends State<FilmSearchScreen> {
   String _progress = '';
   List<FilmCandidate> _all = [];
   String _note = '';
+
+  /// بحوث جاهزة بمصادر معروفة (بالبحث لا بروابط ثابتة، فتمرّ بنفس فحص الرخصة والمصدر).
+  static const _presets = [
+    {'t': 'أفلام Blender المفتوحة', 's': 'commons', 'q': 'Blender Foundation', 'c': '', 'm': 0},
+    {'t': 'Blender على Archive', 's': 'archive', 'q': 'Blender Foundation open movie', 'c': '', 'm': 0},
+    {'t': 'أفلام قديمة (Prelinger)', 's': 'archive', 'q': '', 'c': 'prelinger', 'm': 20},
+    {'t': 'أفلام صامتة', 's': 'archive', 'q': '', 'c': 'silent_films', 'm': 20},
+    {'t': 'مسلسلات كلاسيكية', 's': 'archive', 'q': '', 'c': 'classic_tv', 'm': 20},
+  ];
+
+  void _applyPreset(Map<String, Object> p) {
+    setState(() {
+      _source = p['s'] as String;
+      _q.text = p['q'] as String;
+      _coll = p['c'] as String;
+      _minMin = p['m'] as int;
+    });
+    _search();
+  }
 
   Future<void> _search() async {
     setState(() {
@@ -109,10 +129,11 @@ class _FilmSearchScreenState extends State<FilmSearchScreen> {
     final lic = c.license;
     final p = lic.id == null ? null : FilmLicensePolicy.of(lic.id!);
     final ok = lic.allowed && (lic.confidence >= 0.6);
+    final flags = Provenance.localFlags('${c.title} ${c.description} ${c.creator}');
     return Card(
       color: Pal.surface,
       margin: const EdgeInsets.only(bottom: 10),
-      shape: Pal.cardShape(ok ? Pal.ok : Pal.bad),
+      shape: Pal.cardShape(ok ? (flags.isEmpty ? Pal.ok : Pal.warn) : Pal.bad),
       child: Padding(
         padding: const EdgeInsets.all(10),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -139,6 +160,9 @@ class _FilmSearchScreenState extends State<FilmSearchScreen> {
                   ok ? (p?.name ?? lic.id!) : (lic.reason.isEmpty ? 'مرفوضة' : lic.reason),
                   style: TextStyle(fontSize: 12.5, color: ok ? Pal.ok : Pal.bad, fontWeight: FontWeight.bold),
                 ),
+                if (flags.isNotEmpty)
+                  Text('⚠️ يبدو: ${flags.join('، ')} — الرخصة المكتوبة قد تكون خاطئة، افحص المصدر قبل الاستعمال',
+                      style: const TextStyle(fontSize: 11.5, color: Pal.bad, fontWeight: FontWeight.bold)),
                 if (ok && lic.confidence < 0.9)
                   Text('ثقة الكشف ${(lic.confidence * 100).round()}%: تأكد من صفحة المصدر', style: const TextStyle(fontSize: 11.5, color: Pal.warn)),
               ]),
@@ -183,6 +207,10 @@ class _FilmSearchScreenState extends State<FilmSearchScreen> {
             suffixIcon: IconButton(icon: const Icon(Icons.travel_explore), onPressed: _loading ? null : _search),
           ),
         ),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 4, children: [
+          for (final p in _presets) ActionChip(avatar: const Icon(Icons.bolt, size: 16), label: Text(p['t'] as String), onPressed: _loading ? null : () => _applyPreset(p)),
+        ]),
         const SizedBox(height: 8),
         Wrap(spacing: 8, children: [
           ChoiceChip(label: const Text('Internet Archive'), selected: _source == 'archive', onSelected: (_) => setState(() => _source = 'archive')),

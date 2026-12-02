@@ -20,6 +20,12 @@ class Store {
   static String get acBranch => _s('ac_branch', 'main');
   static String get statsUrl => _s('stats_url');
   static String get statsToken => _s('stats_token');
+  // معالجة الفيديو: خادم Render (WebSocket) ومفاتيح Streamtape للرفع
+  static String get renderUrl => _s('render_url', 'wss://render-khayal.onrender.com');
+  static String get stLogin => _s('st_login');
+  static String get stKey => _s('st_key');
+  // مفتاح TMDB المجاني (اختياري) لفحص مصدر الأفلام
+  static String get tmdbKey => _s('tmdb_key');
   static String get aiKey => _s('ai_key');
   static String get aiEndpoint => _s('ai_endpoint');
   static String get aiModel => _s('ai_model');
