@@ -45,6 +45,7 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
   bool _dragging = false;
   double _dragRatio = 0;
   int _skip = 10;
+  double _vol = 100, _volBefore = 100; // مستوى الصوت 0..100 (الأيقونة تتبدل حسب المستوى)
   bool _fbVisible = false, _fbForward = true;
   Timer? _fbTimer, _hideTimer, _saveTimer;
   int _tapSide = 0; // -1 يسار، 1 يمين
@@ -206,6 +207,18 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
   }
 
   // ───── العناصر المساعدة ─────
+  void _toggleMute() {
+    if (_vol > 0) {
+      _volBefore = _vol;
+      _vol = 0;
+    } else {
+      _vol = _volBefore > 0 ? _volBefore : 100;
+    }
+    _player.setVolume(_vol);
+    setState(() {});
+    _scheduleHide();
+  }
+
   void _scheduleHide() {
     _hideTimer?.cancel();
     _hideTimer = Timer(const Duration(seconds: 4), () {
@@ -543,8 +556,23 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
             ),
             icon(Icons.speed_rounded, _speedMenu, tip: 'السرعة'),
             if (_audios.length > 1)
-              icon(Icons.audiotrack_rounded, _audioMenu, tip: 'الصوت'),
-            if (_subTracks.isNotEmpty) icon(Icons.closed_caption_rounded, _subtitleMenu, tip: 'الترجمة'),
+              IconButton(
+                onPressed: () {
+                  _audioMenu();
+                  _scheduleHide();
+                },
+                tooltip: 'الدبلجة',
+                icon: KIcon(KIcons.voiceVideo, 34), // تبديل الدبلجات
+              ),
+            if (_subTracks.isNotEmpty)
+              IconButton(
+                onPressed: () {
+                  _subtitleMenu();
+                  _scheduleHide();
+                },
+                tooltip: 'الترجمة',
+                icon: KIcon(KIcons.translate, 34),
+              ),
             if (_subTracks.isNotEmpty)
               icon(Icons.text_fields_rounded, () => setState(() => _stylePanel = true), tip: 'مظهر الترجمة'),
             icon(Icons.timer_rounded, _pickSkip, tip: 'مدة التقديم'),
@@ -632,6 +660,35 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
             ),
             const SizedBox(width: 14),
             Text(fmtTime(_dur), style: const TextStyle(color: Colors.white, fontSize: 16)),
+            const SizedBox(width: 10),
+            GestureDetector(onTap: _toggleMute, child: KIcon(KIcons.volume(_vol), 34)),
+            SizedBox(
+              width: 110,
+              child: Directionality(
+                textDirection: TextDirection.ltr,
+                child: SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    trackHeight: 3,
+                    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+                    overlayShape: SliderComponentShape.noOverlay,
+                    activeTrackColor: Colors.white,
+                    inactiveTrackColor: Colors.white24,
+                    thumbColor: Colors.white,
+                  ),
+                  child: Slider(
+                    min: 0,
+                    max: 100,
+                    value: _vol,
+                    onChangeStart: (_) => _hideTimer?.cancel(),
+                    onChanged: (v) {
+                      setState(() => _vol = v);
+                      _player.setVolume(v);
+                    },
+                    onChangeEnd: (_) => _scheduleHide(),
+                  ),
+                ),
+              ),
+            ),
           ]),
         ),
       ),

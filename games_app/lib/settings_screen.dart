@@ -16,6 +16,7 @@ import 'glow_button.dart';
 import 'lang_picker.dart';
 import 'sound_fx.dart';
 import 'ui_icons.dart';
+import 'vast_ad.dart';
 import 'l10n.dart';
 
 /// يقابل SettingsScreen.gd/.tscn — النقاط، التواصل، المشاركة، الملاحظات، وإعلان المكافأة.
@@ -94,8 +95,21 @@ class SettingsScreen extends StatelessWidget {
   }
 
   Future<void> _ad(BuildContext c) async {
-    // المكافأة تُضاف داخل AdsManager عند إكمال المشاهدة، والواجهة تتحدث تلقائياً.
+    // نافذة صغيرة أولاً (شاهد / لاحقاً) ثم يُفتح الإعلان.
+    final r = await showAlertPopup(c,
+        title: 'شاهد إعلاناً',
+        message: Config.pointsEnabled
+            ? 'شاهد إعلاناً قصيراً لتحصل على نقطة لعب.'
+            : 'شاهد إعلاناً قصيراً لدعم خيال وإبقاء الألعاب مجانية.',
+        buttons: const [PopupBtn(' شاهد ', 2), PopupBtn(' لاحقاً ', 1)]);
+    if (r != 0 || !c.mounted) return;
+    // بلا نقاط وبمزوّد VAST: عرض مباشر. غير ذلك: إعلان المكافأة (تُضاف النقطة داخل AdsManager عند الإكمال).
+    if (Config.useVast && !Config.pointsEnabled) {
+      await VastAd.showNow();
+      return;
+    }
     if (!AdsManager.instance.showRewarded()) {
+      if (!c.mounted) return;
       await showAlertPopup(c,
           title: 'تنبيه',
           message: 'الإعلان غير جاهز الآن، حاول بعد لحظات.',
@@ -137,19 +151,19 @@ class SettingsScreen extends StatelessWidget {
           children: [
             _topBar(ctx),
             const SizedBox(height: 36),
-            if (Config.pointsEnabled) _adHero(ctx),
+            _adHero(ctx),
             const SizedBox(height: 44),
             _section('الدعم والمشاركة'),
             _group([
               _item(KIcons.headsetGear, 'تواصل معنا للدعم الفني', () => _contact(ctx)),
               _item(const KPair(KIcons.shareOutline, KIcons.share), 'شارك التطبيق مع أصدقائك', () => _share(ctx)),
-              _item(const KPair(KIcons.help, KIcons.helpAlt), 'هل واجهت مشكلة؟ رأيك يهمنا', () => _feedback(ctx)),
+              _item(KIcons.bug, 'هل واجهت مشكلة؟ رأيك يهمنا', () => _feedback(ctx)),
             ]),
             const SizedBox(height: 40),
             _section('معلومات'),
             _group([
               _item(KIcons.gavel, 'الشروط والخصوصية', () => _legal(ctx)),
-              _item(Icons.groups, 'حقوق الألعاب والمطورين', () => _credits(ctx)),
+              _item(KIcons.credits, 'حقوق الألعاب والمطورين', () => _credits(ctx)),
             ]),
             const SizedBox(height: 40),
             _section('التطبيق'),
@@ -243,7 +257,7 @@ class SettingsScreen extends StatelessWidget {
         ),
         child: Row(
           children: [
-            SizedBox(width: 230, height: 170, child: Image.asset('assets/images/a1b.webp', fit: BoxFit.contain)),
+            SizedBox(width: 230, height: 170, child: KIcon(KIcons.ads, 170)),
             const SizedBox(width: 26),
             Expanded(
               child: ListenableBuilder(
@@ -252,10 +266,13 @@ class SettingsScreen extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('شاهد إعلاناً واحصل على نقطة',
-                        style: TextStyle(fontSize: 62, height: 1.15, fontWeight: FontWeight.w800, color: AppColors.yellowLabel)),
+                    Text(Config.pointsEnabled ? 'شاهد إعلاناً واحصل على نقطة' : 'شاهد إعلاناً لدعم خيال',
+                        style: const TextStyle(fontSize: 62, height: 1.15, fontWeight: FontWeight.w800, color: AppColors.yellowLabel)),
                     const SizedBox(height: 10),
-                    Text(AdsManager.instance.isRewardedReady ? 'نقطة واحدة لكل إعلان تكمل مشاهدته' : 'جارٍ تجهيز الإعلان…',
+                    Text(
+                        !Config.pointsEnabled
+                            ? 'ساعدنا على إبقاء الألعاب مجانية'
+                            : (AdsManager.instance.isRewardedReady ? 'نقطة واحدة لكل إعلان تكمل مشاهدته' : 'جارٍ تجهيز الإعلان…'),
                         style: const TextStyle(fontSize: 38, fontWeight: FontWeight.w500, color: _lav)),
                   ],
                 ),

@@ -6,6 +6,7 @@ import 'achievements_screen.dart';
 import 'lang_prefs.dart';
 import 'nav.dart';
 import 'l10n.dart';
+import 'ui_icons.dart';
 
 /// صف «لغة نصوص الألعاب» في الإعدادات: يتوسّع ليعرض الخيارات (تلقائي، بلا ترجمة، ثم اللغات).
 /// بنفس مقاسات صفوف الإعدادات الأخرى (تصميم عرض 1080).
@@ -19,14 +20,14 @@ class _LangPickerState extends State<LangPicker> {
   static const _lav = Color(0xFFE3B8FF);
   bool _open = false;
 
-  Widget _icon(IconData icon) => Container(
+  Widget _icon(Object icon) => icon is String ? KIcon(icon, 84) : Container(
         width: 84,
         height: 84,
         decoration: const BoxDecoration(
           shape: BoxShape.circle,
           gradient: LinearGradient(colors: [Color(0xFFC21AE0), Color(0xFF6A0DAD)], begin: Alignment.topRight, end: Alignment.bottomLeft),
         ),
-        child: Icon(icon, color: Colors.white, size: 46),
+        child: Icon(icon as IconData, color: Colors.white, size: 46),
       );
 
   Widget _option(String code, String text, String cur) {
@@ -64,7 +65,7 @@ class _LangPickerState extends State<LangPicker> {
             color: Colors.transparent,
             padding: const EdgeInsets.symmetric(horizontal: 30),
             child: Row(children: [
-              _icon(Icons.translate),
+              _icon(KIcons.translate),
               const SizedBox(width: 26),
               Expanded(
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -137,15 +138,7 @@ class _UiLangPickerState extends State<UiLangPicker> {
             color: Colors.transparent,
             padding: const EdgeInsets.symmetric(horizontal: 30),
             child: Row(children: [
-              Container(
-                width: 84,
-                height: 84,
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(colors: [Color(0xFFC21AE0), Color(0xFF6A0DAD)], begin: Alignment.topRight, end: Alignment.bottomLeft),
-                ),
-                child: const Icon(Icons.language, color: Colors.white, size: 46),
-              ),
+              KIcon(KIcons.appLang, 84),
               const SizedBox(width: 26),
               Expanded(
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -179,15 +172,7 @@ class AchievementsEntry extends StatelessWidget {
         color: Colors.transparent,
         padding: const EdgeInsets.symmetric(horizontal: 30),
         child: Row(children: [
-          Container(
-            width: 84,
-            height: 84,
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: LinearGradient(colors: [Color(0xFFC21AE0), Color(0xFF6A0DAD)], begin: Alignment.topRight, end: Alignment.bottomLeft),
-            ),
-            child: const Icon(Icons.military_tech, color: Colors.white, size: 46),
-          ),
+          KIcon(KIcons.achievements, 84),
           const SizedBox(width: 26),
           const Expanded(
             child: Text('إنجازاتي وإحصاءاتي', style: TextStyle(fontSize: 46, fontWeight: FontWeight.w700, color: Colors.white)),

@@ -32,6 +32,17 @@ class KIcons {
   static const fitTall = '${_b}a2s.webp'; // fit_tall
   static const play = '${_b}a2t.webp'; // play
   static const pause = '${_b}a2u.webp'; // pause
+  static const game = '${_b}a2v.webp'; // يد التحكم (زر الألعاب)
+  static const translate = '${_b}a2w.webp'; // الترجمة
+  static const bug = '${_b}a2x.webp'; // الحشرة والقفل (الإبلاغ عن مشكلة)
+  static const heart = '${_b}a2y.webp'; // قلب (المفضلة: غير مضافة)
+  static const achievements = '${_b}a2z.webp'; // وسام النجمة (الإنجازات)
+  static const credits = '${_b}a3a.webp'; // حرف C (حقوق المطورين)
+  static const hearts = '${_b}a3b.webp'; // قلبان (المفضلة: مضافة)
+  static const appLang = '${_b}a3c.webp'; // كرة أرضية مع K (لغة التطبيق)
+
+  /// أيقونة مستوى الصوت (0..100): صفر ← علامة ×، أقل من 20 ← vol0، من 20 إلى أقل من 70 ← vol1، من 70 ← vol2 (خطّا الموجات).
+  static String volume(double pct) => pct <= 0 ? volMute : (pct < 20 ? vol0 : (pct < 70 ? vol1 : vol2));
 }
 
 class KIcon extends StatelessWidget {

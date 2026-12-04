@@ -17,6 +17,38 @@ class DevicePing {
   static final _hex32 = RegExp(r'^[0-9a-f]{32}$');
   static bool _busy = false;
 
+  /// معرّف الجهاز المجهول نفسه (يُنشأ إن لم يوجد). يستعمله التقييم لمنع التقييم المكرر.
+  static Future<String> id() async {
+    final prefs = await SharedPreferences.getInstance();
+    var id = prefs.getString(_kId) ?? '';
+    if (!_hex32.hasMatch(id)) {
+      final r = Random.secure();
+      id = List.generate(32, (_) => r.nextInt(16).toRadixString(16)).join();
+      await prefs.setString(_kId, id);
+    }
+    return id;
+  }
+
+  /// تسجيل فوري للجهاز في الخادم (دون انتظار مرة اليوم). يرجع true عند النجاح.
+  static Future<bool> registerNow() async {
+    var base = Config.statsUrl.trim();
+    if (base.isEmpty) return false;
+    try {
+      if (base.endsWith('/')) base = base.substring(0, base.length - 1);
+      var ver = '';
+      try {
+        ver = (await PackageInfo.fromPlatform()).version;
+      } catch (_) {}
+      final res = await http
+          .post(Uri.parse('$base/dev'),
+              headers: {'Content-Type': 'application/json'}, body: jsonEncode({'id': await id(), 'v': ver}))
+          .timeout(const Duration(seconds: 40));
+      return res.statusCode == 204 || res.statusCode == 200;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<void> run() async {
     var base = Config.statsUrl.trim();
     if (base.isEmpty || _busy) return;

@@ -129,7 +129,10 @@ Widget ratingRow(double value, String tape, Color tint, String caption) {
         decoration: const BoxDecoration(
           gradient: LinearGradient(colors: [Color.fromRGBO(0, 0, 0, 0.49), Color.fromRGBO(184, 121, 189, 0.49)]),
         ),
-        child: Text(caption, style: const TextStyle(fontSize: 28, color: Colors.white, decoration: TextDecoration.none)),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(caption, style: const TextStyle(fontSize: 28, color: Colors.white, decoration: TextDecoration.none)),
+        ),
       ),
     ],
   );

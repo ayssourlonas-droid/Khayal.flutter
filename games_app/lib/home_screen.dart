@@ -410,7 +410,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             children: [
               _icon('assets/images/a1u.webp', 170, 100, () => _movePage(0)),
               const SizedBox(width: 20),
-              _icon('assets/images/a1y.webp', 170, 100, () => _movePage(1)),
+              _icon('assets/images/a2v.webp', 170, 100, () => _movePage(1)),
               const SizedBox(width: 20), // [أفلام] بجانب أيقونة الألعاب وبالصورة نفسها
               _icon('assets/images/a1y.webp', 170, 100, _openFilms),
             ],

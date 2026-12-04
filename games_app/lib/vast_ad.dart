@@ -5,6 +5,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import 'config.dart';
 import 'nav.dart';
+import 'ui_icons.dart';
 
 /// إعلان فيديو VAST مباشر (HilltopAds) قبل بدء اللعبة — غير محفَّز، بلا نقاط ولا مكافأة.
 /// يعرض صفحة صغيرة فيها مشغّل Google IMA HTML5 داخل WebView تقرأ رابط VAST من [Config.vastTagUrl].
@@ -12,6 +13,20 @@ import 'nav.dart';
 class VastAd {
   static DateTime _last = DateTime.fromMillisecondsSinceEpoch(0);
   static bool _showing = false;
+
+  /// عرض يدوي (زر «شاهد إعلاناً» في الإعدادات): بلا فاصل ولا شرط، ويرجع عند الإغلاق.
+  static Future<void> showNow() async {
+    if (_showing) return;
+    _showing = true;
+    _last = DateTime.now();
+    try {
+      await Nav.push<void>(const _VastPage());
+    } catch (e) {
+      debugPrint('[VAST] $e');
+    } finally {
+      _showing = false;
+    }
+  }
 
   /// يعرض الإعلان إن مضى الفاصل ثم ينفّذ [proceed] مرة واحدة دائماً.
   static void showThen(VoidCallback proceed) {
@@ -54,6 +69,12 @@ class _VastPageState extends State<_VastPage> {
   bool _started = false;
   bool _canClose = false;
   bool _pageLoaded = false;
+  bool _muted = false;
+
+  void _toggleMute() {
+    setState(() => _muted = !_muted);
+    _c.runJavaScript('setMute($_muted)');
+  }
 
   String get _html => '''
 <!doctype html><html><head><meta charset="utf-8">
@@ -63,13 +84,14 @@ class _VastPageState extends State<_VastPage> {
 <body><div id="c"><video id="v" playsinline></video></div>
 <script>
 function post(m){try{Ad.postMessage(m)}catch(e){}}
+function setMute(b){try{window.__m.setVolume(b?0:1)}catch(e){}}
 window.onload=function(){
   if(!window.google||!google.ima){post('error');return;}
   var v=document.getElementById('v'),c=document.getElementById('c');
   var dc=new google.ima.AdDisplayContainer(c,v);dc.initialize();
   var loader=new google.ima.AdsLoader(dc);
   loader.addEventListener(google.ima.AdsManagerLoadedEvent.Type.ADS_MANAGER_LOADED,function(e){
-    var m=e.getAdsManager(v);
+    var m=e.getAdsManager(v);window.__m=m;
     m.addEventListener(google.ima.AdErrorEvent.Type.AD_ERROR,function(){post('error')});
     m.addEventListener(google.ima.AdEvent.Type.STARTED,function(){post('started')});
     m.addEventListener(google.ima.AdEvent.Type.ALL_ADS_COMPLETED,function(){post('done')});
@@ -116,6 +138,7 @@ window.onload=function(){
   void _onMsg(String m) {
     if (m == 'started') {
       _started = true;
+      if (mounted) setState(() {});
       _startTimeout?.cancel();
       _hardCap = Timer(Duration(seconds: Config.vastMaxSeconds), _close);
       _closeTimer = Timer(const Duration(seconds: 12), () {
@@ -153,6 +176,15 @@ window.onload=function(){
         body: SafeArea(
           child: Stack(children: [
             Positioned.fill(child: WebViewWidget(controller: _c)),
+            if (_started)
+              Positioned(
+                top: 6,
+                left: 6,
+                child: IconButton(
+                  onPressed: _toggleMute,
+                  icon: KIcon(_muted ? KIcons.volMute : KIcons.vol2, 40), // قطع الصوت / أقصى صوت
+                ),
+              ),
             if (_canClose)
               Positioned(
                 top: 6,

@@ -2,6 +2,8 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'ui_icons.dart';
+import 'rating_service.dart';
+import 'rate_popup.dart';
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -76,6 +78,9 @@ class _FilmDetailsScreenState extends State<FilmDetailsScreen> with SingleTicker
   bool _liked = false;
   int _myRate = 0;
   String get _fid => FilmConfig.key(film);
+  void _onRatings() {
+    if (mounted) setState(() {});
+  }
   bool get _fav => Favorites.instance.isFav(_fid);
 
   late final List<Map<String, dynamic>> _special;
@@ -90,6 +95,8 @@ class _FilmDetailsScreenState extends State<FilmDetailsScreen> with SingleTicker
 
     Favorites.instance.ensureLoaded();
     _loadFlags();
+    RatingService.instance.rev.addListener(_onRatings);
+    RatingService.instance.load();
     _posterBytes = FilmState.currentPoster;
     _bgBytes = FilmState.currentBackground;
     final posterUrl = (main['poster_url'] ?? '').toString();
@@ -140,8 +147,9 @@ class _FilmDetailsScreenState extends State<FilmDetailsScreen> with SingleTicker
       if (!mounted) return;
       setState(() {
         _liked = sp.getBool('like_$_fid') ?? false;
-        _myRate = sp.getInt('rate_$_fid') ?? 0;
       });
+      final mine = await RatingService.instance.mine(_fid);
+      if (mounted) setState(() => _myRate = mine);
     } catch (_) {}
   }
 
@@ -171,47 +179,20 @@ class _FilmDetailsScreenState extends State<FilmDetailsScreen> with SingleTicker
 
   Future<void> _rate() async {
     SoundFx.instance.play(Sfx.open);
-    final r = await showModalBottomSheet<int>(
-      context: context,
-      backgroundColor: const Color(0xFF14091F),
-      builder: (c) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text('قيّم هذا الفيلم',
-                  style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                textDirection: TextDirection.ltr,
-                children: [
-                  for (var i = 1; i <= 5; i++)
-                    IconButton(
-                      iconSize: 44,
-                      onPressed: () => Navigator.pop(c, i),
-                      icon: Icon(i <= _myRate ? Icons.star_rounded : Icons.star_border_rounded,
-                          color: const Color(0xFFFFC83D)),
-                    ),
-                ],
-              ),
-              if (_myRate > 0)
-                TextButton(
-                    onPressed: () => Navigator.pop(c, 0),
-                    child: const Text('إزالة تقييمي', style: TextStyle(color: Colors.white54))),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (r == null || !mounted) return;
-    setState(() => _myRate = r);
-    _saveFlag('rate_$_fid', r);
+    final item = _fid;
+    if (!RatingService.valid(item)) {
+      await showAlertPopup(context, title: 'التقييم', message: 'التقييم غير متاح لهذا العمل حالياً.');
+      return;
+    }
+    var name = (main['title_ar'] ?? '').toString().trim();
+    if (name.isEmpty) name = (main['title_en'] ?? '').toString().trim();
+    final r = await showRatePopup(context, item: item, name: name, film: true, mine: _myRate);
+    if (r != null && mounted) setState(() => _myRate = r);
   }
 
   @override
   void dispose() {
+    RatingService.instance.rev.removeListener(_onRatings);
     _ticker.dispose();
     _t.dispose();
     super.dispose();
@@ -321,8 +302,9 @@ class _FilmDetailsScreenState extends State<FilmDetailsScreen> with SingleTicker
       if (minutes != null && minutes > 0) '$minutes د',
     ].join('  |  ');
     final year = (film['release_year'] ?? '').toString();
-    final imdb = (double.tryParse((main['imdb_rating'] ?? 0).toString()) ?? 0) * 10;
-    final app = double.tryParse((main['app_rating'] ?? '').toString());
+    // من ملف العمل نفسه (من 10): ext_rating الأصفر (IMDb للأفلام، GitHub للألعاب)، top_rating الأحمر (أعلى تقييم بلغه العمل في أي منصة).
+    final yellow = (double.tryParse('${main['ext_rating'] ?? 0}') ?? 0) * 10;
+    final top = (double.tryParse('${main['top_rating'] ?? 0}') ?? 0) * 10;
 
     return ClipRect(
       child: Stack(
@@ -452,12 +434,13 @@ class _FilmDetailsScreenState extends State<FilmDetailsScreen> with SingleTicker
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  ratingRow(imdb, 'assets/images/a1q.webp', const Color.fromRGBO(251, 0, 255, 0.392), 'IMDB'),
+                  ratingRow(yellow, 'assets/images/a1q.webp', const Color.fromRGBO(251, 0, 255, 0.392), 'IMDB'),
                   const SizedBox(height: 10),
-                  ratingRow(app != null ? app * 10 : 90, 'assets/images/a1r.webp',
-                      const Color.fromRGBO(178, 0, 173, 0.392), 'خيال'),
+                  ratingRow(top, 'assets/images/a1r.webp',
+                      const Color.fromRGBO(178, 0, 173, 0.392), 'الأعلى'),
                   const SizedBox(height: 10),
-                  ratingRow(90, 'assets/images/a1s.webp', const Color.fromRGBO(242, 0, 255, 0.392), 'الجمهور'),
+                  ratingRow((RatingService.instance.info(_fid)?.score ?? 0) * 20, 'assets/images/a1s.webp',
+                      const Color.fromRGBO(242, 0, 255, 0.392), 'الجمهور'),
                 ],
               ),
             ),
@@ -492,6 +475,7 @@ class _FilmDetailsScreenState extends State<FilmDetailsScreen> with SingleTicker
             ),
           ),
           _toolsBar(),
+          Positioned(right: 25, top: h / 2 + 100, width: 200, child: _langBadges()),
           Positioned(
             right: 25,
             top: h / 2 - 10,
@@ -506,10 +490,77 @@ class _FilmDetailsScreenState extends State<FilmDetailsScreen> with SingleTicker
     );
   }
 
+  // ───── الدبلجات والترجمات المتوفرة (مؤشران تحت زر المشاهدة) ─────
+  List<FilmTrack> get _dubs {
+    final l = film.audioTracks;
+    if (l.isNotEmpty) return l;
+    return (film.isSeries && film.episodes.isNotEmpty) ? film.episodes.first.audio : const <FilmTrack>[];
+  }
+
+  List<FilmTrack> get _subTracks {
+    final l = film.subtitleTracks;
+    if (l.isNotEmpty) return l;
+    return (film.isSeries && film.episodes.isNotEmpty) ? film.episodes.first.subs : const <FilmTrack>[];
+  }
+
+  String _trackLabel(FilmTrack t) => t.title.isNotEmpty ? t.title : (L10n.options[t.lang] ?? (t.lang.isNotEmpty ? t.lang : '—'));
+
+  Widget _langBadges() {
+    Widget badge(String asset, List<FilmTrack> tracks, String title) => GlowButton(
+          onTap: () => showAlertPopup(context,
+              title: title, message: tracks.map(_trackLabel).join('، '), buttons: const [PopupBtn(' موافق ', 2)]),
+          child: SizedBox(
+            width: 96,
+            height: 100,
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              KIcon(asset, 64),
+              Text('${tracks.length}', style: const TextStyle(fontSize: 30, color: Colors.white, fontWeight: FontWeight.w700)),
+            ]),
+          ),
+        );
+    final dubs = _dubs, subs = _subTracks;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      textDirection: TextDirection.rtl,
+      children: [
+        if (dubs.length > 1) badge(KIcons.voiceVideo, dubs, 'الدبلجات المتوفرة'),
+        if (subs.isNotEmpty) badge(KIcons.translate, subs, 'الترجمات المتوفرة'),
+      ],
+    );
+  }
+
   // ───── الشريط الدائم تحت الكرت ─────
+  /// نجمة زر التقييم: مفرّغة قبل التقييم، وتمتلئ بالأزرق من الأسفل بنسبة نجوم اختياره (4 من 5 = 80%).
+  Widget _ratingStar(int r) {
+    const blue = Color(0xFF3380F2);
+    return SizedBox(
+      width: 46,
+      height: 46,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Icon(Icons.star_border_rounded, size: 46, color: r > 0 ? blue : Colors.white70),
+          if (r > 0)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: ClipRect(
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  heightFactor: (r.clamp(1, 5)) / 5,
+                  child: const Icon(Icons.star_rounded, size: 46, color: blue),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _actionBar() {
     final fav = _fav;
-    Widget btn(IconData icon, String label, bool on, Color onColor, VoidCallback tap) => GlowButton(
+    Widget btn(Object icon, String label, bool on, Color onColor, VoidCallback tap) => GlowButton(
           sound: null, // كل زر يشغّل صوته
           onTap: tap,
           child: SizedBox(
@@ -518,7 +569,7 @@ class _FilmDetailsScreenState extends State<FilmDetailsScreen> with SingleTicker
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, size: 46, color: on ? onColor : Colors.white70),
+                icon is Widget ? icon : (icon is String ? KIcon(icon, 56) : Icon(icon as IconData, size: 46, color: on ? onColor : Colors.white70)),
                 Text(label,
                     style: TextStyle(
                         fontSize: 22,
@@ -540,11 +591,8 @@ class _FilmDetailsScreenState extends State<FilmDetailsScreen> with SingleTicker
         textDirection: TextDirection.ltr,
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
-          btn(_liked ? Icons.favorite_rounded : Icons.favorite_border_rounded, 'إعجاب', _liked,
-              const Color(0xFFFF4D8D), _toggleLike),
-          btn(_myRate > 0 ? Icons.star_rounded : Icons.star_border_rounded,
-              _myRate > 0 ? 'تقييمي $_myRate' : 'تقييم', _myRate > 0, const Color(0xFFFFC83D), _rate),
-          btn(fav ? Icons.bookmark_rounded : Icons.bookmark_border_rounded, 'مفضلة', fav,
+          btn(_ratingStar(_myRate), _myRate > 0 ? 'تقييمي $_myRate' : 'تقييم', _myRate > 0, const Color(0xFF3380F2), _rate),
+          btn(fav ? KIcons.hearts : KIcons.heart, 'مفضلة', fav,
               const Color(0xFF7CC4FF), _toggleFav),
         ],
       ),

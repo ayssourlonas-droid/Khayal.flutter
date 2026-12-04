@@ -347,7 +347,7 @@ class _FilmHomeScreenState extends State<FilmHomeScreen> with SingleTickerProvid
             children: [
               _icon('assets/images/a1u.webp', 170, 100, () => Navigator.of(context).pop<int>(0)), // الرئيسية الموحّدة
               const SizedBox(width: 20),
-              _icon('assets/images/a1y.webp', 170, 100, () => Navigator.of(context).pop<int>(1)), // شبكة الألعاب
+              _icon('assets/images/a2v.webp', 170, 100, () => Navigator.of(context).pop<int>(1)), // شبكة الألعاب
               const SizedBox(width: 20),
               _icon('assets/images/a1y.webp', 170, 100, () => _movePage(1)), // الأفلام
             ],

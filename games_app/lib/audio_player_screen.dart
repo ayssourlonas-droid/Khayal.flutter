@@ -8,7 +8,9 @@ import 'package:flutter/scheduler.dart';
 import 'colors.dart';
 import 'design.dart';
 import 'glow_button.dart';
+import 'audio_route.dart';
 import 'sound_fx.dart';
+import 'ui_icons.dart';
 import 'l10n.dart';
 
 /// يقابل AudioPlayer.gd + PlaylistScreen.gd — مشغّل صوت محلي (bass.mp3).
@@ -45,6 +47,7 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> with SingleTicker
   @override
   void initState() {
     super.initState();
+    AudioRoute.start(); // أيقونة السماعات عند الاتصال بكاسك/سماعة
     _ticker = createTicker((d) => _t.value = d.inMicroseconds / 1e6)..start();
     _player.setReleaseMode(ReleaseMode.stop);
     _subs.add(_player.onPositionChanged.listen((p) {
@@ -66,6 +69,7 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> with SingleTicker
     _player.dispose();
     _ticker.dispose();
     _t.dispose();
+    AudioRoute.stop();
     super.dispose();
   }
 
@@ -114,6 +118,27 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> with SingleTicker
   }
 
   double _cur = 1.0;
+  double _volBefore = 1.0;
+
+  /// مستوى الصوت من المنزلق (0..100). أثناء التشغيل يُطبَّق فوراً وبلا تلاشٍ.
+  void _setVolume(double pct) {
+    setState(() => _volume = pct / 100);
+    if (_isPlaying) {
+      _fadeTimer?.cancel();
+      _fadeTimer = null;
+      _cur = _volume;
+      _player.setVolume(_volume);
+    }
+  }
+
+  void _toggleMute() {
+    if (_volume > 0) {
+      _volBefore = _volume;
+      _setVolume(0);
+    } else {
+      _setVolume((_volBefore > 0 ? _volBefore : 1.0) * 100);
+    }
+  }
 
   Future<void> _playPause() async {
     if (_playlist.isEmpty) return;
@@ -306,8 +331,23 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> with SingleTicker
                     ),
                   ),
                   const SizedBox(height: 20),
-                  const Text('🎵 مشغل الصوت',
-                      style: TextStyle(fontSize: 28, color: Colors.white, decoration: TextDecoration.none)),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Text('🎵 مشغل الصوت',
+                          style: TextStyle(fontSize: 28, color: Colors.white, decoration: TextDecoration.none)),
+                      // يظهر فقط حين يخرج الصوت عبر سماعة/كاسك: السماعات، أو الكاسك ذو الميكروفون
+                      ValueListenableBuilder<int>(
+                        valueListenable: AudioRoute.state,
+                        builder: (_, v, __) => v == 0
+                            ? const SizedBox.shrink()
+                            : Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 18),
+                                child: KIcon(v == 2 ? KIcons.headsetMic : KIcons.headphones, 56),
+                              ),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 20),
                   Text(_song.isEmpty ? 'لا يوجد ملف صوتي محدد' : _song,
                       style: const TextStyle(
@@ -366,6 +406,28 @@ class _AudioPlayerScreenState extends State<AudioPlayerScreen> with SingleTicker
                   Center(
                     child: _ctl(Image.asset(_modeIcons[_mode], fit: BoxFit.contain), 90, 60,
                         () => setState(() => _mode = (_mode + 1) % 3)),
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    textDirection: TextDirection.ltr,
+                    children: [
+                      GlowButton(onTap: _toggleMute, child: KIcon(KIcons.volume(_volume * 100), 80)),
+                      const SizedBox(width: 20),
+                      SizedBox(
+                        width: 520,
+                        child: SliderTheme(
+                          data: SliderThemeData(
+                            trackHeight: 10,
+                            activeTrackColor: AppColors.popupBorder,
+                            inactiveTrackColor: Colors.white24,
+                            thumbColor: Colors.white,
+                            overlayShape: SliderComponentShape.noOverlay,
+                          ),
+                          child: Slider(min: 0, max: 100, value: (_volume * 100).clamp(0.0, 100.0).toDouble(), onChanged: _setVolume),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 20),
                   GestureDetector(

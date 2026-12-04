@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'colors.dart';
+import 'ui_icons.dart';
 
 /// المفضلة وآخر لعبة فُتحت — محفوظتان على الجهاز فقط (لا تُرسَلان لأي خادم).
 class Favorites extends ChangeNotifier {
@@ -74,8 +75,7 @@ class FavStar extends StatelessWidget {
               shape: BoxShape.circle,
               border: Border.all(color: on ? AppColors.yellowLabel : Colors.white54, width: 2.5),
             ),
-            child: Icon(on ? Icons.star : Icons.star_border,
-                size: size * 0.62, color: on ? AppColors.yellowLabel : Colors.white),
+            child: Center(child: KIcon(on ? KIcons.hearts : KIcons.heart, size * 0.72)),
           ),
         );
       },
