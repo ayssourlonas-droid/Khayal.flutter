@@ -13,6 +13,7 @@ dependencies:
   google_mobile_ads: ^5.2.0
   shared_preferences: ^2.3.2
   audioplayers: ^6.1.0
+  audio_session: ^0.1.21 # كشف السماعات/الكاسك لعرض أيقونتها في مشغّل الصوت
   url_launcher: ^6.3.0
   package_info_plus: ^8.0.2
   http: ^1.2.2
