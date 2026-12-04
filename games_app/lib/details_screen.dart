@@ -152,12 +152,6 @@ class _DetailsScreenState extends State<DetailsScreen> with SingleTickerProvider
     } catch (_) {}
   }
 
-  void _toggleLike() {
-    SoundFx.instance.play(Sfx.tap);
-    setState(() => _liked = !_liked);
-    _saveFlag('like_$_gid', _liked);
-  }
-
   void _toggleFav() {
     SoundFx.instance.play(Sfx.tap);
     setState(() => _fav = !_fav);

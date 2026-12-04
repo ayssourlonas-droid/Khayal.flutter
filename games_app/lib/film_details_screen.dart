@@ -166,12 +166,6 @@ class _FilmDetailsScreenState extends State<FilmDetailsScreen> with SingleTicker
     } catch (_) {}
   }
 
-  void _toggleLike() {
-    SoundFx.instance.play(Sfx.tap);
-    setState(() => _liked = !_liked);
-    _saveFlag('like_$_fid', _liked);
-  }
-
   void _toggleFav() {
     SoundFx.instance.play(Sfx.tap);
     Favorites.instance.toggle(_fid);

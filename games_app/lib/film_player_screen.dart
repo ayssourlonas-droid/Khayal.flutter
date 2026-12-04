@@ -40,6 +40,13 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
   String? _error;
   String _errDetail = ''; // نص خطأ المحرك (للتشخيص)
   bool _triedSoftware = false; // جرّبنا فك الترميز البرمجي بدل العتاد
+  int _netRetries = 0; // إعادات المحاولة عند أخطاء الشبكة (دون تغيير طريقة فك الترميز)
+
+  // تشخيص التقطيع: عدد مرات توقف التشغيل لانتظار البيانات (يشمل التوقف بعد التقديم)
+  int _stalls = 0, _stallMs = 0;
+  DateTime? _stallStart;
+  bool _diagSent = false;
+  Timer? _diagTimer;
 
   // التقديم
   bool _dragging = false;
@@ -77,15 +84,90 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
     WakelockPlus.enable();
 
     _listen();
-    _start();
+    _tune().then((_) {
+      if (mounted) _start();
+    });
+    // كل 20 ثانية: إن تقطّع التشغيل كثيراً نرسل بلاغ تشخيص واحداً (يظهر في شاشة الأخطاء بالمتحكم)
+    _diagTimer = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (!_diagSent && _stalls >= 3 && _stallMs >= 5000) _diagReport();
+    });
     FilmPlayerPrefs.loadSkip().then((v) => mounted ? setState(() => _skip = v) : null);
     SubStyle.load().then((v) => mounted ? setState(() => _subStyle = v) : null);
     _scheduleHide();
   }
 
-  /// فشل التشغيل: المحاولة الأولى تلقائياً بفك ترميز برمجي (hwdec=no) فبعض الأجهزة تُفسد فك العتاد،
+  /// ضبط تحميل الشبكة قبل الفتح: انتظار أطول قبل استئناف التشغيل بعد نفاد المخزّن (توقف واحد أطول بدل تقطيع متكرر)،
+  /// وقراءة أبعد للأمام، وإعادة اتصال تلقائية إن قطع الخادم الاتصال (archive.org يفعل ذلك أحياناً).
+  Future<void> _tune() async {
+    final pl = _player.platform as dynamic;
+    const opts = {
+      'cache-pause-wait': '6',
+      'cache-secs': '120',
+      'demuxer-readahead-secs': '60',
+      'network-timeout': '25',
+      'stream-lavf-o': 'reconnect=1,reconnect_streamed=1,reconnect_delay_max=5',
+    };
+    for (final e in opts.entries) {
+      try {
+        await pl.setProperty(e.key, e.value);
+      } catch (_) {}
+    }
+  }
+
+  bool _looksNetwork(String d) {
+    final t = d.toLowerCase();
+    return t.contains('failed to open') ||
+        t.contains('http') ||
+        t.contains('tls') ||
+        t.contains('timed out') ||
+        t.contains('connection') ||
+        t.contains('network') ||
+        t.contains('i/o error');
+  }
+
+  String get _host => Uri.tryParse(_url)?.host ?? '';
+
+  void _diagLog(String extra) {
+    final id = '${FilmState.currentFilm['id'] ?? ''}${_ep == null ? '' : ' ${_ep!.key}'}';
+    ErrorReporter.log(
+        'تقطّع مشغّل الفيلم $id ($_host): توقفات=$_stalls مجموعها=${(_stallMs / 1000).round()}ث عند ${_pos.inSeconds}ث؛ $extra',
+        level: 'warning',
+        ctx: 'film:$id $_host');
+  }
+
+  Future<void> _diagReport() async {
+    _diagSent = true;
+    final pl = _player.platform as dynamic;
+    Future<String> g(String k) async {
+      try {
+        return '${await pl.getProperty(k)}';
+      } catch (_) {
+        return '?';
+      }
+    }
+
+    final hw = await g('hwdec-current');
+    final fmt = await g('video-format');
+    final w = await g('width');
+    final h = await g('height');
+    final drop = await g('decoder-frame-drop-count');
+    final vodrop = await g('vo-drop-frame-count');
+    final speed = await g('cache-speed');
+    _diagLog('فك=$hw صيغة=$fmt ${w}x$h إسقاط=$drop/$vodrop سرعة_الشبكة=${speed}B/s');
+  }
+
+  /// فشل التشغيل. أخطاء الشبكة (فتح الرابط، مهلة، انقطاع) نعيد فيها المحاولة بالإعدادات نفسها مرتين قبل أي تغيير.
+  /// وغيرها: المحاولة الأولى تلقائياً بفك ترميز برمجي (hwdec=no) فبعض الأجهزة تُفسد فك العتاد،
   /// وإن فشلت أيضاً تظهر الرسالة مع نص الخطأ.
   Future<void> _fail(String detail) async {
+    if (_looksNetwork(detail) && _netRetries < 2) {
+      _netRetries++;
+      if (mounted) setState(() => _buffering = true);
+      await Future.delayed(Duration(seconds: 2 * _netRetries));
+      if (!mounted) return;
+      await _start();
+      return;
+    }
     if (!_triedSoftware) {
       _triedSoftware = true;
       try {
@@ -154,7 +236,19 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
         setState(() => _playing = v);
         v ? WakelockPlus.enable() : WakelockPlus.disable();
       }),
-      s.buffering.listen((v) => mounted ? setState(() => _buffering = v) : null),
+      s.buffering.listen((v) {
+        if (!mounted) return;
+        setState(() => _buffering = v);
+        if (v) {
+          if (_ready && _stallStart == null) {
+            _stallStart = DateTime.now();
+            _stalls++;
+          }
+        } else if (_stallStart != null) {
+          _stallMs += DateTime.now().difference(_stallStart!).inMilliseconds;
+          _stallStart = null;
+        }
+      }),
       s.completed.listen((v) {
         if (!mounted || !v) return;
         setState(() {
@@ -401,6 +495,8 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
     _fbTimer?.cancel();
     _hideTimer?.cancel();
     _saveTimer?.cancel();
+    _diagTimer?.cancel();
+    if (!_diagSent && _stalls >= 3 && _stallMs >= 5000) _diagLog('عند الخروج');
     WakelockPlus.disable();
     // إيقاف المشغّل أولاً ثم التخلص منه (يقابل _exit_tree في جودوت)
     _player.stop();
