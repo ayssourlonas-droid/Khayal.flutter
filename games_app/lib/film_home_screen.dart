@@ -12,7 +12,6 @@ import 'design.dart';
 import 'film_card.dart';
 import 'film_data.dart';
 import 'film_details_screen.dart';
-import 'film_home_feed.dart';
 import 'glow_button.dart';
 import 'nav.dart';
 import 'net_loader.dart';
@@ -466,33 +465,6 @@ class _FilmHomeScreenState extends State<FilmHomeScreen> with SingleTickerProvid
         onTap: onTap,
         child: SizedBox(width: w, height: h, child: Image.asset(asset, fit: BoxFit.contain)),
       );
-
-  // صفحة الرئيسية: تابع المشاهدة ← المفضلة ← فيلم اليوم والاقتراحات
-  Widget _homePage() {
-    return SizedBox(
-      width: 1080,
-      child: SingleChildScrollView(
-        controller: _homeScroll,
-        physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-        child: FilmHomeFeed(
-          films: _films,
-          fallbackLast: FilmState.lastWatched,
-          onOpen: _openDetails,
-          onTag: (t) {
-            // الكلمة المقترحة تفتح صفحة الأفلام مصفّاة بها
-            setState(() {
-              _tagFilter = t;
-              _query = '';
-              _searchCtl.clear();
-              _shown = _batch;
-            });
-            if (_gridScroll.hasClients) _gridScroll.jumpTo(0);
-            _movePage(1);
-          },
-        ),
-      ),
-    );
-  }
 
   // صفحة الشبكة (3 أعمدة)
   Widget _gridPage() {

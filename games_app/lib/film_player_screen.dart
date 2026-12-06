@@ -32,7 +32,7 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
 
   late final Map<String, dynamic> _film = FilmState.currentFilm;
   late final FilmEpisode? _ep = FilmState.currentEpisode == null ? null : FilmEpisode.fromMap(FilmState.currentEpisode);
-  late final String _id = FilmConfig.key(_film) + (_ep == null ? '' : '_${_ep!.key}');
+  late final String _id = FilmConfig.key(_film) + (_ep == null ? '' : '_${_ep.key}');
   late final String _url = FilmState.currentVideoUrl;
 
   Duration _pos = Duration.zero, _dur = Duration.zero, _buf = Duration.zero;
@@ -64,8 +64,8 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
   String _subText = '';
   bool _subOn = true, _stylePanel = false;
   // مسارات منفصلة: الفيديو صورة فقط، والصوت والترجمة ملفات مستقلة (توفير للمساحة)
-  late final List<FilmTrack> _audios = (_ep != null && _ep!.audio.isNotEmpty) ? _ep!.audio : _film.audioTracks;
-  late final List<FilmTrack> _subTracks = (_ep != null && _ep!.subs.isNotEmpty) ? _ep!.subs : _film.subtitleTracks;
+  late final List<FilmTrack> _audios = (_ep != null && _ep.audio.isNotEmpty) ? _ep.audio : _film.audioTracks;
+  late final List<FilmTrack> _subTracks = (_ep != null && _ep.subs.isNotEmpty) ? _ep.subs : _film.subtitleTracks;
   int _audioIdx = -1; // -1 = صوت الملف نفسه (إن وُجد)
   int _subIdx = -1; // -1 = بدون ترجمة
 
@@ -128,7 +128,7 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
   String get _host => Uri.tryParse(_url)?.host ?? '';
 
   void _diagLog(String extra) {
-    final id = '${FilmState.currentFilm['id'] ?? ''}${_ep == null ? '' : ' ${_ep!.key}'}';
+    final id = '${FilmState.currentFilm['id'] ?? ''}${_ep == null ? '' : ' ${_ep.key}'}';
     ErrorReporter.log(
         'تقطّع مشغّل الفيلم $id ($_host): توقفات=$_stalls مجموعها=${(_stallMs / 1000).round()}ث عند ${_pos.inSeconds}ث؛ $extra',
         level: 'warning',
@@ -186,7 +186,7 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
     // بلاغ مجهول إلى شاشة الأخطاء في المتحكم: رقم الفيلم ومضيف الرابط فقط (لا الرابط كاملاً)
     final id = '${FilmState.currentFilm['id'] ?? ''}';
     final host = Uri.tryParse(_url)?.host ?? '';
-    final epk = _ep == null ? '' : ' ${_ep!.key}';
+    final epk = _ep == null ? '' : ' ${_ep.key}';
     ErrorReporter.log('مشغّل الفيلم $id$epk ($host): $detail', level: 'error', ctx: 'film:$id$epk $host');
   }
 
@@ -197,7 +197,7 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
     }
     if (_ep != null) {
       // آخر حلقة شاهدتها (لتمييزها في قائمة الحلقات)
-      SharedPreferences.getInstance().then((p) => p.setString('film_last_ep_${FilmConfig.key(_film)}', _ep!.key)).catchError((_) => false);
+      SharedPreferences.getInstance().then((p) => p.setString('film_last_ep_${FilmConfig.key(_film)}', _ep.key)).catchError((_) => false);
     }
     final saved = await FilmPlayerPrefs.loadPos(_id);
     try {
@@ -513,7 +513,7 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
                 ? (FilmState.currentFilm['main_scene']['title_ar'] ?? '')
                 : '')
             .toString()) +
-        (_ep == null ? '' : ' — ${_ep!.label}');
+        (_ep == null ? '' : ' — ${_ep.label}');
     final ratio = _dragging
         ? _dragRatio
         : (_dur.inMilliseconds <= 0 ? 0.0 : _pos.inMilliseconds / _dur.inMilliseconds);

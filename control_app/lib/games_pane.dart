@@ -91,7 +91,7 @@ class _GamesPaneState extends State<GamesPane> with AutomaticKeepAliveClientMixi
       final main = _m(g['main_scene']);
       final t = '${main['title_ar'] ?? ''} ${main['title_en'] ?? ''}'.toLowerCase();
       if (_q.isNotEmpty && !t.contains(_q.toLowerCase())) return false;
-      final rating = double.tryParse('${main['app_rating'] ?? 0}') ?? 0;
+      final rating = double.tryParse('${main['ext_rating'] ?? 0}') ?? 0;
       final year = int.tryParse('${g['release_year'] ?? 0}') ?? 0;
       switch (_filter) {
         case 'top':
@@ -308,7 +308,7 @@ class _GamesPaneState extends State<GamesPane> with AutomaticKeepAliveClientMixi
         ]),
         subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(
-            '#${g['id']} · ★ ${main['app_rating'] ?? 0} · ${g['release_year'] ?? ''} · ${d['license'] ?? '-'}'
+            '#${g['id']} · ★ ${main['ext_rating'] ?? 0} · ${g['release_year'] ?? ''} · ${d['license'] ?? '-'}'
             '${why.isEmpty ? '' : '\n⚠️ $why'}',
             style: TextStyle(color: why.isEmpty ? null : Pal.warn),
           ),

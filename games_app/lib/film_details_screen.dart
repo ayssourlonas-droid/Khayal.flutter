@@ -75,7 +75,6 @@ class _FilmDetailsScreenState extends State<FilmDetailsScreen> with SingleTicker
   Uint8List? _posterBytes;
 
   // إعجاب / تقييمي الشخصي: يُحفظان على هذا الجهاز فقط. المفضلة تشترك مع قائمة «المفضلة» في الرئيسية.
-  bool _liked = false;
   int _myRate = 0;
   String get _fid => FilmConfig.key(film);
   void _onRatings() {
@@ -143,11 +142,6 @@ class _FilmDetailsScreenState extends State<FilmDetailsScreen> with SingleTicker
 
   Future<void> _loadFlags() async {
     try {
-      final sp = await SharedPreferences.getInstance();
-      if (!mounted) return;
-      setState(() {
-        _liked = sp.getBool('like_$_fid') ?? false;
-      });
       final mine = await RatingService.instance.mine(_fid);
       if (mounted) setState(() => _myRate = mine);
     } catch (_) {}

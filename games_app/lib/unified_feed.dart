@@ -44,7 +44,8 @@ class UnifiedHomeFeed extends StatefulWidget {
   final List<Map<String, dynamic>> films;
   final OpenItem onOpenGame;
   final OpenItem onOpenFilm;
-  const UnifiedHomeFeed({super.key, required this.games, required this.films, required this.onOpenGame, required this.onOpenFilm});
+  final void Function(String tag) onTag;
+  const UnifiedHomeFeed({super.key, required this.games, required this.films, required this.onOpenGame, required this.onOpenFilm, required this.onTag});
 
   @override
   State<UnifiedHomeFeed> createState() => _UnifiedHomeFeedState();
@@ -127,6 +128,29 @@ class _UnifiedHomeFeedState extends State<UnifiedHomeFeed> {
     return out;
   }
 
+  /// كلمات مقترحة (وسوم الألعاب): أولاً ما يشبه ذوق اللاعب (آخر لعبة والمفضلة) ثم وسوم أخرى، بترتيب يتبدّل يومياً.
+  List<String> _suggestedTags(List<_It> favs) {
+    List<String> tagsOf(Map<String, dynamic> g) {
+      TagLabels.absorb(g);
+      return g['category_tags'] is List ? (g['category_tags'] as List).map((e) => e.toString()).toList() : <String>[];
+    }
+
+    final taste = <String>{};
+    final last = _game(Favorites.instance.lastId) ?? (AppState.lastWatchedGame != null ? _It(false, AppState.lastWatchedGame!) : null);
+    if (last != null) taste.addAll(tagsOf(last.d));
+    for (final f in favs) {
+      if (!f.film) taste.addAll(tagsOf(f.d));
+    }
+    final all = <String>{};
+    for (final g in widget.games) {
+      all.addAll(tagsOf(g));
+    }
+    final rnd = Random(_daySeed());
+    List<String> shuffled(Iterable<String> s) => (s.toList()..sort())..shuffle(rnd);
+    final out = <String>[...shuffled(taste.where(all.contains)).take(4), ...shuffled(all.where((t) => !taste.contains(t))).take(4)];
+    return out.take(6).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Directionality(
@@ -140,6 +164,7 @@ class _UnifiedHomeFeedState extends State<UnifiedHomeFeed> {
             final favs = _favs();
             final dg = _dayPick(false), df = _dayPick(true);
             final newest = _newest();
+            final tags = _suggestedTags(favs);
             return Padding(
               padding: const EdgeInsets.fromLTRB(40, 10, 40, 40),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -173,6 +198,15 @@ class _UnifiedHomeFeedState extends State<UnifiedHomeFeed> {
                 if (newest.isNotEmpty) ...[
                   _label('الأحدث', Icons.local_fire_department),
                   _row(newest),
+                  const SizedBox(height: 44),
+                ],
+                if (tags.isNotEmpty) ...[
+                  _label('كلمات مقترحة لك', Icons.tag),
+                  Wrap(
+                    spacing: 18,
+                    runSpacing: 18,
+                    children: [for (final t in tags) _TagChip(tag: t, onTap: () => widget.onTag(t))],
+                  ),
                 ],
               ]),
             );
@@ -303,5 +337,28 @@ class _Big extends StatelessWidget {
       ),
       Positioned(top: 34, right: 34, child: FavStar(id: it.favKey, size: 70)),
     ]);
+  }
+}
+
+
+class _TagChip extends StatelessWidget {
+  final String tag;
+  final VoidCallback onTap;
+  const _TagChip({required this.tag, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GlowButton(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 38, vertical: 16),
+        decoration: BoxDecoration(
+          color: const Color(0xB3100418),
+          borderRadius: BorderRadius.circular(50),
+          border: Border.all(color: AppColors.purpleOutline, width: 3),
+        ),
+        child: Text('# ${TagLabels.of(tag)}', style: const TextStyle(fontSize: 42, fontWeight: FontWeight.w700, color: Color(0xFFE3B8FF))),
+      ),
+    );
   }
 }

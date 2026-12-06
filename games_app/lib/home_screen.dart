@@ -9,7 +9,6 @@ import 'data_repository.dart';
 import 'design.dart';
 import 'favorites.dart';
 import 'game_card.dart';
-import 'home_feed.dart';
 import 'glow_button.dart';
 import 'nav.dart';
 import 'net_loader.dart';
@@ -542,6 +541,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           films: _films,
           onOpenGame: _openDetails,
           onOpenFilm: _openFilm,
+          onTag: (t) {
+            // الكلمة المقترحة تفتح الشبكة مصفّاة بها
+            setState(() {
+              _tagFilter = t;
+              _query = '';
+              _searchCtl.clear();
+              _shown = _batch;
+            });
+            if (_gridScroll.hasClients) _gridScroll.jumpTo(0);
+            _movePage(1);
+          },
         ),
       ),
     );

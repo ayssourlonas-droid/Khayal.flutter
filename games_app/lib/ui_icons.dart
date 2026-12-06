@@ -22,8 +22,6 @@ class KIcons {
   static const vol2 = '${_b}a2i.webp'; // vol_2
   static const ads = '${_b}a2j.webp'; // ads
   static const voiceVideo = '${_b}a2k.webp'; // voice_video
-  static const help = '${_b}a2l.webp'; // help
-  static const helpAlt = '${_b}a2m.webp'; // help_alt
   static const shareOutline = '${_b}a2n.webp'; // share_outline
   static const share = '${_b}a2o.webp'; // share
   static const kLogo = '${_b}a2p.webp'; // k_logo

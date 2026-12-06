@@ -60,7 +60,6 @@ class _DetailsScreenState extends State<DetailsScreen> with SingleTickerProvider
   Uint8List? _posterBytes;
 
   // إعجاب / مفضلة / تقييمي الشخصي: تُحفظ على هذا الجهاز فقط (لا خادم بعد)
-  bool _liked = false;
   bool _fav = false;
   int _myRate = 0;
   String get _gid => (game['id'] ?? game['title'] ?? '').toString();
@@ -131,7 +130,6 @@ class _DetailsScreenState extends State<DetailsScreen> with SingleTickerProvider
       final sp = await SharedPreferences.getInstance();
       if (!mounted) return;
       setState(() {
-        _liked = sp.getBool('like_$_gid') ?? false;
         _fav = sp.getBool('fav_$_gid') ?? false;
       });
       final mine = await RatingService.instance.mine(_item);

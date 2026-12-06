@@ -77,7 +77,7 @@ class _GameFormScreenState extends State<GameFormScreen> {
     titleAr.text = '${main['title_ar'] ?? ''}';
     titleEn.text = '${main['title_en'] ?? ''}';
     year.text = '${it['release_year'] ?? ''}';
-    final r = main['app_rating'];
+    final r = main['ext_rating'];
     rating.text = (r == null || r == 0 || r == 0.0) ? '' : '$r';
     final t = it['category_tags'];
     tags.text = t is List ? t.join(', ') : '';
@@ -114,7 +114,23 @@ class _GameFormScreenState extends State<GameFormScreen> {
     final d = Map<String, dynamic>.from(_m(_orig['details_scene']));
     main['title_ar'] = titleAr.text.trim();
     main['title_en'] = titleEn.text.trim();
-    main['app_rating'] = double.tryParse(rating.text.trim()) ?? 0.0;
+    // التقييم الخارجي (من 10): يملؤه سكربت الجلب تلقائياً، وإن عدّلته هنا صار يدوياً (rating_manual) فلا يلمسه السكربت.
+    // تفريغ الخانة يمسح التقييم ويعيده للجلب التلقائي.
+    final rv = double.tryParse(rating.text.trim().replaceAll(',', '.'));
+    if (rv != null && rv > 0) {
+      final r10 = rv.clamp(0, 10).toDouble();
+      final old = double.tryParse('${main['ext_rating'] ?? 0}') ?? 0;
+      if (r10 != old) {
+        final top = double.tryParse('${main['top_rating'] ?? 0}') ?? 0;
+        main['ext_rating'] = r10;
+        main['top_rating'] = r10 > top ? r10 : top;
+        main['rating_manual'] = true;
+      }
+    } else {
+      for (final k in ['ext_rating', 'top_rating', 'rating_src', 'rating_at', 'rating_manual']) {
+        main.remove(k);
+      }
+    }
     main['poster_url'] = cover.text.trim();
     d['description'] = desc.text.trim();
     d['background_url'] = bg.text.trim();
@@ -334,7 +350,7 @@ class _GameFormScreenState extends State<GameFormScreen> {
           Row(children: [
             Expanded(child: field(year, 'سنة الإصدار', type: TextInputType.number, onChanged: _changed)),
             const SizedBox(width: 10),
-            Expanded(child: field(rating, 'التقييم (0-10)', type: const TextInputType.numberWithOptions(decimal: true), onChanged: _changed)),
+            Expanded(child: field(rating, 'تقييم GitHub (0-10)', type: const TextInputType.numberWithOptions(decimal: true), onChanged: _changed)),
           ]),
           field(tags, 'التصنيفات (puzzle, arcade, racing ...)', onChanged: _changed),
           field(desc, 'الوصف', lines: 4, onChanged: _changed),
