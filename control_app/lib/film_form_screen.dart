@@ -577,6 +577,9 @@ class _FilmFormScreenState extends State<FilmFormScreen> {
         if (r.url.text.trim().startsWith('https://')) MapEntry('ترجمة: ${filmLangs[r.lang] ?? r.lang}', r.url.text.trim()),
       for (final r in (ep?.audios ?? _audios))
         if (r.url.text.trim().startsWith('https://')) MapEntry('صوت (تفريغ بـ Whisper): ${filmLangs[r.lang] ?? r.lang}', r.url.text.trim()),
+      // فيديو الفيلم نفسه (الذي يشغّله المشغّل): احتياطي إن لم تُضَف أصوات، ويُفرَّغ صوته إن كان فيه صوت
+      if ((ep?.video ?? video).text.trim().startsWith('https://'))
+        MapEntry('فيديو الفيلم (استخراج الصوت)', (ep?.video ?? video).text.trim()),
     ];
     final custom = TextEditingController();
     var src = sources.isEmpty ? '' : sources.first.value;
