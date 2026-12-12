@@ -25,6 +25,7 @@ dependencies:
   media_kit_video: 1.2.5
   media_kit_libs_android_video: 1.3.6
   wakelock_plus: ^1.2.8
+  screen_brightness: 1.0.1 # سطوع الشاشة بسحب الإصبع في مشغّل الأفلام (سطوع التطبيق فقط بلا أذونات)
 
 dev_dependencies:
   flutter_test:

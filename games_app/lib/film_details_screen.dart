@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'l10n.dart';
+import 'player_popup.dart';
 import 'alert_popup.dart';
 import 'app_state.dart';
 import 'colors.dart';
@@ -198,46 +199,55 @@ class _FilmDetailsScreenState extends State<FilmDetailsScreen> with SingleTicker
     final seasons = {for (final e in eps) e.season}.toList()..sort();
     var season = eps.firstWhere((e) => e.key == last, orElse: () => eps.first).season;
     if (!mounted) return null;
-    return showModalBottomSheet<FilmEpisode>(
-      context: context,
-      backgroundColor: const Color(0xFF14142B),
-      isScrollControlled: true,
+    return showAppPopup<FilmEpisode>(
+      context,
+      title: 'اختر الحلقة',
+      height: 1000,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setS) {
         final list = eps.where((e) => e.season == season).toList();
-        return SafeArea(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.75),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const SizedBox(height: 12),
-              if (seasons.length > 1)
-                SizedBox(
-                  height: 44,
-                  child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
-                    for (final s in seasons)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          label: Text('الموسم $s'),
-                          selected: s == season,
-                          onSelected: (_) => setS(() => season = s),
-                        ),
-                      ),
-                  ]),
-                ),
-              Flexible(
-                child: ListView(shrinkWrap: true, children: [
-                  for (final e in list)
-                    ListTile(
-                      leading: Icon(e.key == last ? Icons.history : Icons.play_circle_outline, color: Colors.white70),
-                      title: Text(e.label),
-                      subtitle: e.minutes > 0 ? Text('${e.minutes} د') : null,
-                      onTap: () => Navigator.pop(ctx, e),
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: Column(children: [
+            if (seasons.length > 1) ...[
+              SizedBox(
+                height: 80,
+                child: ListView(scrollDirection: Axis.horizontal, children: [
+                  for (final s in seasons)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 14),
+                      child: PopupChip(label: 'الموسم $s', selected: s == season, onTap: () => setS(() => season = s)),
                     ),
                 ]),
               ),
-              const SizedBox(height: 8),
-            ]),
-          ),
+              const SizedBox(height: 12),
+            ],
+            Expanded(
+              child: ListView(children: [
+                for (final e in list)
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => Navigator.pop(ctx, e),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      child: Row(children: [
+                        Icon(e.key == last ? Icons.history : Icons.play_circle_outline,
+                            color: e.key == last ? const Color(0xFFE3B8FF) : Colors.white70, size: 46),
+                        const SizedBox(width: 18),
+                        Expanded(
+                          child: Text(e.label,
+                              textDirection: TextDirection.rtl,
+                              style: TextStyle(
+                                  fontSize: 34,
+                                  fontWeight: e.key == last ? FontWeight.w800 : FontWeight.w500,
+                                  color: e.key == last ? const Color(0xFFE3B8FF) : Colors.white)),
+                        ),
+                        if (e.minutes > 0) Text('${e.minutes} د', style: const TextStyle(fontSize: 28, color: Colors.white54)),
+                      ]),
+                    ),
+                  ),
+              ]),
+            ),
+          ]),
         );
       }),
     );
@@ -753,30 +763,7 @@ class _FilmDetailsScreenState extends State<FilmDetailsScreen> with SingleTicker
   /// (لا خادم لدينا: النص يُنسخ أيضاً إلى الحافظة.)
   Future<void> _report() async {
     setState(() => _toolsOpen = false);
-    final reason = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: const Color(0xFF14091F),
-      builder: (c) => SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Padding(
-                padding: EdgeInsets.all(16),
-                child: Text('ما المشكلة في هذا الفيلم؟',
-                    style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-              ),
-              for (final r in _reportReasons)
-                ListTile(title: Text(r, style: const TextStyle(color: Colors.white)), onTap: () => Navigator.pop(c, r)),
-              ListTile(
-                  title: const Text('إلغاء', style: TextStyle(color: Colors.white54)),
-                  onTap: () => Navigator.pop(c)),
-            ],
-          ),
-        ),
-      ),
-    );
+    final reason = await showListPopup<String>(context, 'بلّغ عن مشكلة', [for (final r in _reportReasons) MapEntry(r, r)], '');
     if (reason == null || !mounted) return;
 
     String version = '';

@@ -21,6 +21,8 @@ import 'new_games.dart';
 import 'welcome.dart';
 import 'tag_labels.dart';
 import 'l10n.dart';
+import 'player_popup.dart';
+import 'alert_popup.dart';
 import 'side_categories.dart';
 import 'film_data.dart';
 import 'film_details_screen.dart';
@@ -117,56 +119,50 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       if (_gridScroll.hasClients) _gridScroll.jumpTo(0);
     }
 
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: const Color(0xFF14091F),
-      builder: (c) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Directionality(
-            textDirection: TextDirection.rtl,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text('الترتيب', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 8),
-                Wrap(spacing: 8, runSpacing: 8, children: [
-                  for (final e in const {'default': 'الافتراضي', 'rating': 'الأعلى تقييماً', 'newest': 'الأحدث'}.entries)
-                    ChoiceChip(
-                      label: Text(e.value),
-                      selected: _sort == e.key,
-                      onSelected: (_) {
-                        apply(() => _sort = e.key);
-                        Navigator.pop(c);
-                      },
-                    ),
-                ]),
-                const SizedBox(height: 16),
-                const Text('التصنيف', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 8),
-                Wrap(spacing: 8, runSpacing: 8, children: [
-                  ChoiceChip(
-                    label: const Text('الكل'),
-                    selected: _tagFilter.isEmpty,
-                    onSelected: (_) {
-                      apply(() => _tagFilter = '');
+    await showAppPopup<void>(
+      context,
+      title: 'التصفية والترتيب',
+      height: 900,
+      builder: (c) => SingleChildScrollView(
+        child: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              popupHeading('الترتيب'),
+              Wrap(spacing: 14, runSpacing: 14, children: [
+                for (final e in const {'default': 'الافتراضي', 'rating': 'الأعلى تقييماً', 'newest': 'الأحدث'}.entries)
+                  PopupChip(
+                    label: e.value,
+                    selected: _sort == e.key,
+                    onTap: () {
+                      apply(() => _sort = e.key);
                       Navigator.pop(c);
                     },
                   ),
-                  for (final t in tags)
-                    ChoiceChip(
-                      label: Text('${TagLabels.of(t)} (${counts[t]})'),
-                      selected: _tagFilter == t,
-                      onSelected: (_) {
-                        apply(() => _tagFilter = t);
-                        Navigator.pop(c);
-                      },
-                    ),
-                ]),
-              ],
-            ),
+              ]),
+              const SizedBox(height: 24),
+              popupHeading('التصنيف'),
+              Wrap(spacing: 14, runSpacing: 14, children: [
+                PopupChip(
+                  label: 'الكل',
+                  selected: _tagFilter.isEmpty,
+                  onTap: () {
+                    apply(() => _tagFilter = '');
+                    Navigator.pop(c);
+                  },
+                ),
+                for (final t in tags)
+                  PopupChip(
+                    label: '${TagLabels.of(t)} (${counts[t]})',
+                    selected: _tagFilter == t,
+                    onTap: () {
+                      apply(() => _tagFilter = t);
+                      Navigator.pop(c);
+                    },
+                  ),
+              ]),
+            ],
           ),
         ),
       ),

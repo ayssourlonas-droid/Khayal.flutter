@@ -11,6 +11,7 @@ import 'divided_images.dart';
 import 'rating_bar.dart';
 import 'ui_image.dart';
 import 'l10n.dart';
+import 'player_popup.dart';
 
 /// أجزاء شاشة التفاصيل التي لا تعتمد على حالتها: صفوف التقييم، صفحات الكاروسيل
 /// (المعرض/الوصف/الطاقم) والمشاركة والإبلاغ. استُخرجت من details_screen.dart كما هي.
@@ -45,30 +46,7 @@ Future<void> shareAppLink(BuildContext context) async {
 /// (لا خادم لدينا: النص يُنسخ أيضاً إلى الحافظة.)
 Future<void> reportGame(BuildContext context, Map<String, dynamic> game,
     Map<String, dynamic> main, Map<String, dynamic> details) async {
-  final reason = await showModalBottomSheet<String>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: const Color(0xFF14091F),
-    builder: (c) => SafeArea(
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text('ما المشكلة في هذه اللعبة؟',
-                  style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-            ),
-            for (final r in _reportReasons)
-              ListTile(title: Text(r, style: const TextStyle(color: Colors.white)), onTap: () => Navigator.pop(c, r)),
-            ListTile(
-                title: const Text('إلغاء', style: TextStyle(color: Colors.white54)),
-                onTap: () => Navigator.pop(c)),
-          ],
-        ),
-      ),
-    ),
-  );
+  final reason = await showListPopup<String>(context, 'بلّغ عن مشكلة', [for (final r in _reportReasons) MapEntry(r, r)], '');
   if (reason == null || !context.mounted) return;
 
   String version = '';

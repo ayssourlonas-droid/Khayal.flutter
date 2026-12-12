@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:screen_brightness/screen_brightness.dart';
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
@@ -8,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'l10n.dart';
+import 'player_popup.dart';
 import 'ads_manager.dart';
 import 'error_reporter.dart';
 import 'film_data.dart';
@@ -40,6 +42,8 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
   String? _error;
   String _errDetail = ''; // نص خطأ المحرك (للتشخيص)
   bool _triedSoftware = false; // جرّبنا فك الترميز البرمجي بدل العتاد
+  Duration _fullDur = Duration.zero; // أطول مدة رأيناها للفيلم: لكشف انقطاع البث المبكر (لا نهاية حقيقية)
+  int _cutRetries = 0; // إعادات الفتح بعد انقطاع مبكر
   int _netRetries = 0; // إعادات المحاولة عند أخطاء الشبكة (دون تغيير طريقة فك الترميز)
 
   // تشخيص التقطيع: عدد مرات توقف التشغيل لانتظار البيانات (يشمل التوقف بعد التقديم)
@@ -52,6 +56,11 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
   bool _dragging = false;
   double _dragRatio = 0;
   int _skip = 10;
+  // إيماءات السحب العمودي: يمين الشاشة = الصوت، يسارها = السطوع (تعمل والواجهة مخفية)
+  double _bright = 0.5;
+  int _gKind = 0; // 0 لا شيء، 1 صوت، 2 سطوع
+  bool _hud = false;
+  Timer? _hudTimer;
   double _vol = 100, _volBefore = 100; // مستوى الصوت 0..100 (الأيقونة تتبدل حسب المستوى)
   bool _fbVisible = false, _fbForward = true;
   Timer? _fbTimer, _hideTimer, _saveTimer;
@@ -77,6 +86,9 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    ScreenBrightness().current.then((b) {
+      if (mounted) _bright = b.clamp(0.0, 1.0).toDouble();
+    }).catchError((_) {});
     AdsManager.instance.hideBanner();
     SystemChrome.setPreferredOrientations(
         [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
@@ -225,6 +237,7 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
         if (!_dragging) setState(() => _pos = v);
       }),
       s.duration.listen((v) {
+        if (v > _fullDur) _fullDur = v;
         if (mounted) setState(() {
           _dur = v;
           if (v > Duration.zero) _ready = true;
@@ -251,6 +264,18 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
       }),
       s.completed.listen((v) {
         if (!mounted || !v) return;
+        // انتهاء مبكر: الفيلم لم يصل نهايته الحقيقية بل انقطع البث (مثلاً بعد إطفاء الهاتف وعودته).
+        // نعيد الفتح من آخر موضع محفوظ بدل إظهار «إعادة» كأنه انتهى.
+        final cut = _fullDur > const Duration(minutes: 1) && _fullDur - _player.state.position > const Duration(seconds: 30);
+        if (cut && _cutRetries < 3) {
+          _cutRetries++;
+          _savePos();
+          setState(() => _buffering = true);
+          Future.delayed(Duration(seconds: _cutRetries), () {
+            if (mounted) _start();
+          });
+          return;
+        }
         setState(() {
           _ended = true;
           _controls = true;
@@ -320,6 +345,81 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
     });
   }
 
+  void _showHud(int kind) {
+    _hudTimer?.cancel();
+    setState(() {
+      _gKind = kind;
+      _hud = true;
+    });
+  }
+
+  void _hideHudSoon() {
+    _hudTimer?.cancel();
+    _hudTimer = Timer(const Duration(milliseconds: 900), () {
+      if (mounted) setState(() => _hud = false);
+    });
+  }
+
+  void _dragStart(DragStartDetails d, double w) {
+    _showHud(d.localPosition.dx > w / 2 ? 1 : 2);
+  }
+
+  void _dragUpdate(DragUpdateDetails d, double h) {
+    // سحب كامل الارتفاع ≈ 100%: الصعود يرفع والنزول يخفض
+    final delta = -d.delta.dy / (h * 0.8);
+    if (_gKind == 1) {
+      setState(() => _vol = (_vol + delta * 100).clamp(0.0, 100.0).toDouble());
+      _player.setVolume(_vol);
+    } else if (_gKind == 2) {
+      setState(() => _bright = (_bright + delta).clamp(0.02, 1.0).toDouble());
+      try {
+        ScreenBrightness().setScreenBrightness(_bright);
+      } catch (_) {}
+    }
+  }
+
+  Widget _hudView() => Positioned(
+        top: 64,
+        left: 0,
+        right: 0,
+        child: IgnorePointer(
+          child: AnimatedOpacity(
+            opacity: _hud ? 1 : 0,
+            duration: const Duration(milliseconds: 180),
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(40)),
+                child: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    _gKind == 2
+                        ? const Icon(Icons.brightness_6_rounded, color: Colors.white, size: 30)
+                        : KIcon(KIcons.volume(_vol), 30),
+                    const SizedBox(width: 12),
+                    SizedBox(
+                      width: 170,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: LinearProgressIndicator(
+                          minHeight: 6,
+                          value: _gKind == 2 ? _bright : _vol / 100,
+                          backgroundColor: Colors.white24,
+                          valueColor: const AlwaysStoppedAnimation(Color(0xFFE040FB)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Text('${((_gKind == 2 ? _bright : _vol / 100) * 100).round()}%',
+                        style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700)),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
   void _toggleControls() {
     setState(() => _controls = !_controls);
     if (_controls) _scheduleHide();
@@ -371,7 +471,9 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
   }
 
   Future<void> _pickSkip() async {
-    final v = await showSeekPicker(context, _skip);
+    _hideTimer?.cancel();
+    final v = await showSkipPopup(context, _skip);
+    _scheduleHide();
     if (v != null) {
       setState(() => _skip = v);
       FilmPlayerPrefs.saveSkip(v);
@@ -380,34 +482,8 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
 
   Future<void> _pickSheet<T>(String title, List<MapEntry<String, T>> items, T current, ValueChanged<T> onPick) async {
     _hideTimer?.cancel();
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: const Color(0xEE14091F),
-      builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: SafeArea(
-          child: ListView(
-            shrinkWrap: true,
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(14),
-                child: Text(title,
-                    style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
-              ),
-              for (final e in items)
-                ListTile(
-                  title: Text(e.key, style: const TextStyle(color: Colors.white)),
-                  trailing: e.value == current ? const Icon(Icons.check_rounded, color: Color(0xFFE040FB)) : null,
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    onPick(e.value);
-                  },
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
+    final v = await showListPopup<T>(context, title, items, current);
+    if (v != null) onPick(v);
     _scheduleHide();
   }
 
@@ -464,12 +540,14 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
     _pickSheet<int>('الصوت', items, _audioIdx, (i) => _setAudio(i));
   }
 
-  void _speedMenu() {
-    const rates = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
-    _pickSheet<double>('سرعة التشغيل', [for (final r in rates) MapEntry('${r}x', r)], _rate, (r) {
+  Future<void> _speedMenu() async {
+    _hideTimer?.cancel();
+    final r = await showSpeedPopup(context, _rate);
+    if (r != null) {
       _player.setRate(r);
-      setState(() => _rate = r);
-    });
+      if (mounted) setState(() => _rate = r);
+    }
+    _scheduleHide();
   }
 
   Future<void> _exit() async {
@@ -487,6 +565,10 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
 
   @override
   void dispose() {
+    _hudTimer?.cancel();
+    try {
+      ScreenBrightness().resetScreenBrightness();
+    } catch (_) {}
     WidgetsBinding.instance.removeObserver(this);
     _savePos();
     for (final s in _subs) {
@@ -543,10 +625,16 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
                 GestureDetector(
                   behavior: HitTestBehavior.translucent,
                   onTapDown: (d) => _onTap(d, box.maxWidth),
+                  onVerticalDragStart: (d) => _dragStart(d, box.maxWidth),
+                  onVerticalDragUpdate: (d) => _dragUpdate(d, box.maxHeight),
+                  onVerticalDragEnd: (_) => _hideHudSoon(),
+                  onVerticalDragCancel: _hideHudSoon,
                   child: const SizedBox.expand(),
                 ),
                 if (_subOn && _subText.isNotEmpty)
-                  Positioned(
+                  AnimatedPositioned(
+                    duration: const Duration(milliseconds: 260),
+                    curve: Curves.easeOut,
                     left: 40,
                     right: 40,
                     bottom: _controls ? 100 : 28,
@@ -558,7 +646,8 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
                 if ((_buffering || !_ready) && _error == null)
                   const Center(child: CircularProgressIndicator(color: Color(0xFFE040FB))),
                 if (_error != null) _errorView(),
-                if (_controls && _error == null) ..._controlsLayer(title, ratio, bufRatio, shownPos),
+                if (_error == null) ..._controlsLayer(title, ratio, bufRatio, shownPos),
+                _hudView(),
                 if (_stylePanel)
                   Align(
                     alignment: Alignment.centerRight,
@@ -637,7 +726,9 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
         top: 0,
         left: 0,
         right: 0,
-        child: Container(
+        child: _slide(
+          from: const Offset(0, -1),
+          child: Container(
           padding: const EdgeInsets.fromLTRB(8, 6, 8, 24),
           decoration: const BoxDecoration(
               gradient: LinearGradient(
@@ -683,9 +774,16 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
             ),
           ]),
         ),
+        ),
       ),
       // الأزرار الوسطى
-      Center(
+      Positioned.fill(
+        child: IgnorePointer(
+          ignoring: !_controls,
+          child: AnimatedOpacity(
+            opacity: _controls ? 1 : 0,
+            duration: const Duration(milliseconds: 260),
+            child: Center(
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           IconButton(
               iconSize: 44,
@@ -711,13 +809,18 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
               onPressed: () => _skipBy(true),
               icon: const Icon(Icons.forward_10_rounded, color: Colors.white)),
         ]),
+            ),
+          ),
+        ),
       ),
       // الشريط السفلي
       Positioned(
         bottom: 0,
         left: 0,
         right: 0,
-        child: Container(
+        child: _slide(
+          from: const Offset(0, 1),
+          child: Container(
           padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
           decoration: const BoxDecoration(
               gradient: LinearGradient(
@@ -787,7 +890,19 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
             ),
           ]),
         ),
+        ),
       ),
     ];
   }
+
+  /// شريط يدخل ويخرج بانزلاق وتلاشٍ (لا يظهر ويختفي فجأة)، ولا يعترض اللمس وهو مخفي.
+  Widget _slide({required Offset from, required Widget child}) => IgnorePointer(
+        ignoring: !_controls,
+        child: AnimatedSlide(
+          offset: _controls ? Offset.zero : from,
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOut,
+          child: AnimatedOpacity(opacity: _controls ? 1 : 0, duration: const Duration(milliseconds: 260), child: child),
+        ),
+      );
 }

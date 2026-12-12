@@ -19,13 +19,14 @@ String fmtTime(Duration d) {
 class FilmPlayerPrefs {
   FilmPlayerPrefs._();
 
-  static const skipOptions = [5, 10, 15, 20, 25, 30, 45, 60];
+  /// مدة التقديم بالثواني: أي قيمة من 1 إلى 120 (خطوة ثانية واحدة).
+  static const skipMin = 1, skipMax = 120;
 
   static Future<int> loadSkip() async {
     try {
       final p = await SharedPreferences.getInstance();
       final v = p.getInt('film_seek_skip') ?? 10;
-      return skipOptions.contains(v) ? v : 10;
+      return v >= skipMin && v <= skipMax ? v : 10;
     } catch (_) {
       return 10;
     }
@@ -410,67 +411,4 @@ class SeekFeedback extends StatelessWidget {
       ),
     );
   }
-}
-
-/// نافذة اختيار مدة التقديم بعجلة سحب (تقابل SeekPicker.gd): الرقم المتمركز هو المختار.
-Future<int?> showSeekPicker(BuildContext context, int current) {
-  const options = FilmPlayerPrefs.skipOptions;
-  var sel = options.contains(current) ? current : 10;
-  final ctl = FixedExtentScrollController(initialItem: options.indexOf(sel));
-  return showDialog<int>(
-    context: context,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setState) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: Dialog(
-          backgroundColor: const Color(0xF014091F),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(28),
-            side: const BorderSide(color: Color(0xFFB000A8), width: 3),
-          ),
-          child: SizedBox(
-            width: 300,
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('مدة التقديم والرجوع',
-                      style: TextStyle(
-                          color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800, decoration: TextDecoration.none)),
-                  const SizedBox(height: 6),
-                  SizedBox(
-                    height: 150,
-                    child: ListWheelScrollView.useDelegate(
-                      controller: ctl,
-                      itemExtent: 52,
-                      diameterRatio: 1.7,
-                      physics: const FixedExtentScrollPhysics(),
-                      onSelectedItemChanged: (i) => setState(() => sel = options[i]),
-                      childDelegate: ListWheelChildListDelegate(children: [
-                        for (final o in options)
-                          Center(
-                            child: Text(
-                              '$o',
-                              style: TextStyle(
-                                fontSize: o == sel ? 40 : 24,
-                                fontWeight: FontWeight.w800,
-                                color: o == sel ? const Color(0xFFFFD633) : Colors.white54,
-                                decoration: TextDecoration.none,
-                              ),
-                            ),
-                          ),
-                      ]),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  FilledButton(onPressed: () => Navigator.pop(ctx, sel), child: const Text('موافق')),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
 }

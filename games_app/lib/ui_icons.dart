@@ -48,14 +48,19 @@ class KIcon extends StatelessWidget {
   final double size;
   const KIcon(this.asset, this.size, {super.key});
 
+  /// تغيّر الأيقونة (تبديل مفضلة/صوت/تشغيل…) يتم بتلاشٍ ناعم بين القديمة والجديدة.
   @override
-  Widget build(BuildContext context) => Image.asset(
-        asset,
-        width: size,
-        height: size,
-        fit: BoxFit.contain,
-        filterQuality: FilterQuality.medium,
-        errorBuilder: (_, __, ___) => SizedBox(width: size, height: size),
+  Widget build(BuildContext context) => AnimatedSwitcher(
+        duration: const Duration(milliseconds: 220),
+        child: Image.asset(
+          asset,
+          key: ValueKey(asset),
+          width: size,
+          height: size,
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.medium,
+          errorBuilder: (_, __, ___) => SizedBox(width: size, height: size),
+        ),
       );
 }
 

@@ -49,6 +49,86 @@ Future<int> showAlertPopup(
   return r ?? 0;
 }
 
+/// نافذة بنفس إطار التنبيه حرفياً (خلفية سوداء، حد بنفسجي 5 + توهج، عنوان على الحافة) بمحتوى حر.
+/// تُستعمل لنوافذ المشغّل (سرعة/تقديم/دبلجة/ترجمة) وأي نافذة تشبه التنبيه.
+/// [dismissible]: لمسة خارج النافذة تغلقها وترجع null.
+Future<T?> showAppPopup<T>(
+  BuildContext context, {
+  required String title,
+  required Widget Function(BuildContext ctx) builder,
+  double height = 500,
+  bool dismissible = true,
+}) {
+  return showGeneralDialog<T>(
+    context: context,
+    barrierDismissible: dismissible,
+    barrierLabel: 'close',
+    barrierColor: Colors.black54,
+    transitionDuration: const Duration(milliseconds: 250),
+    pageBuilder: (ctx, a, b) => Design(
+      builder: (c, dh) => Center(
+        child: Material(
+          color: Colors.transparent,
+          // في الشاشة الأفقية لوحة التصميم قصيرة (~500): نقصّ الارتفاع كي لا يتجاوزها
+          child: _Frame(title: title, height: height < dh - 30 ? height : dh - 30, child: builder(ctx)),
+        ),
+      ),
+    ),
+    transitionBuilder: (ctx, anim, sec, child) {
+      final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutBack, reverseCurve: Curves.easeIn);
+      return FadeTransition(
+        opacity: anim,
+        child: ScaleTransition(scale: Tween<double>(begin: 0.7, end: 1).animate(curved), child: child),
+      );
+    },
+  );
+}
+
+class _Frame extends StatelessWidget {
+  final String title;
+  final double height;
+  final Widget child;
+  const _Frame({required this.title, required this.height, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 800,
+      height: height,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.black.withOpacity(0.98),
+              borderRadius: BorderRadius.circular(25),
+              border: Border.all(color: AppColors.popupBorder, width: 5),
+              boxShadow: [BoxShadow(color: AppColors.popupBorder.withOpacity(0.6), blurRadius: 30)],
+            ),
+            padding: const EdgeInsets.fromLTRB(40, 90, 40, 30),
+            child: child,
+          ),
+          Positioned(
+            top: 18,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 8),
+                decoration: BoxDecoration(
+                  color: AppColors.popupBorder,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Text(title, textDirection: TextDirection.rtl, style: const TextStyle(fontSize: 38, color: Colors.white)),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _Popup extends StatelessWidget {
   final String title, message;
   final List<PopupBtn> buttons;
@@ -59,66 +139,32 @@ class _Popup extends StatelessWidget {
     final btns = buttons.take(3).toList();
     return Material(
       color: Colors.transparent,
-      child: SizedBox(
-        width: 800,
+      child: _Frame(
+        title: title,
         height: 500,
-        child: Stack(
-          clipBehavior: Clip.none,
+        child: Column(
           children: [
-            Container(
-              decoration: BoxDecoration(
-                color: Colors.black.withOpacity(0.98),
-                borderRadius: BorderRadius.circular(25),
-                border: Border.all(color: AppColors.popupBorder, width: 5),
-                boxShadow: [BoxShadow(color: AppColors.popupBorder.withOpacity(0.6), blurRadius: 30)],
-              ),
-              padding: const EdgeInsets.fromLTRB(40, 90, 40, 30),
-              child: Column(
-                children: [
-                  Expanded(
-                    child: Center(
-                      child: SingleChildScrollView(
-                        child: Text(
-                          message,
-                          textAlign: TextAlign.center,
-                          textDirection: TextDirection.rtl,
-                          style: const TextStyle(fontSize: 34, color: Colors.white, height: 1.35),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      for (var i = 0; i < btns.length; i++) ...[
-                        if (i > 0) const SizedBox(width: 20),
-                        _PopupButton(
-                          btn: btns[i],
-                          onTap: () => Navigator.of(context).pop(i),
-                        ),
-                      ],
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            Positioned(
-              top: 18,
-              left: 0,
-              right: 0,
+            Expanded(
               child: Center(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: AppColors.popupBorder,
-                    borderRadius: BorderRadius.circular(18),
+                child: SingleChildScrollView(
+                  child: Text(
+                    message,
+                    textAlign: TextAlign.center,
+                    textDirection: TextDirection.rtl,
+                    style: const TextStyle(fontSize: 34, color: Colors.white, height: 1.35),
                   ),
-                  child: Text(title,
-                      textDirection: TextDirection.rtl,
-                      style: const TextStyle(fontSize: 38, color: Colors.white)),
                 ),
               ),
+            ),
+            const SizedBox(height: 20),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (var i = 0; i < btns.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 20),
+                  PopupButton(btn: btns[i], onTap: () => Navigator.of(context).pop(i)),
+                ],
+              ],
             ),
           ],
         ),
@@ -127,10 +173,11 @@ class _Popup extends StatelessWidget {
   }
 }
 
-class _PopupButton extends StatelessWidget {
+/// زر النافذة (220×100 بلوحة ألوان التنبيه).
+class PopupButton extends StatelessWidget {
   final PopupBtn btn;
   final VoidCallback onTap;
-  const _PopupButton({required this.btn, required this.onTap});
+  const PopupButton({super.key, required this.btn, required this.onTap});
 
   @override
   Widget build(BuildContext context) {

@@ -84,7 +84,19 @@ class _VastPageState extends State<_VastPage> {
 <body><div id="c"><video id="v" playsinline></video></div>
 <script>
 function post(m){try{Ad.postMessage(m)}catch(e){}}
-function setMute(b){try{window.__m.setVolume(b?0:1)}catch(e){}}
+window.__mute=false;
+function applyMute(){
+  var b=window.__mute;
+  try{window.__m.setVolume(b?0:1)}catch(e){}
+  // الإعلان قد يشغّل فيديو داخل عناصر لا يتحكم بها IMA: نكتم كل عناصر الصوت والفيديو مباشرةً (وفي الإطارات المتاحة)
+  function walk(doc){
+    try{doc.querySelectorAll('video,audio').forEach(function(e){e.muted=b;try{e.volume=b?0:1}catch(x){}})}catch(x){}
+    try{doc.querySelectorAll('iframe').forEach(function(f){try{if(f.contentDocument)walk(f.contentDocument)}catch(x){}})}catch(x){}
+  }
+  walk(document);
+}
+function setMute(b){window.__mute=b;applyMute()}
+setInterval(function(){if(window.__mute)applyMute()},400); // الإعلان ينشئ عناصر جديدة أحياناً: نعيد الكتم ما دام مفعّلاً
 window.onload=function(){
   if(!window.google||!google.ima){post('error');return;}
   var v=document.getElementById('v'),c=document.getElementById('c');
