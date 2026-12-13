@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'film_consts.dart';
+import 'kaggle_panel.dart';
 import 'github.dart';
 import 'store.dart';
 import 'theme.dart';
@@ -28,14 +29,12 @@ class FilmToolsScreen extends StatefulWidget {
 }
 
 class _FilmToolsScreenState extends State<FilmToolsScreen> {
-  final _render = TextEditingController();
-  final _stLogin = TextEditingController();
-  final _stKey = TextEditingController();
   final _src = TextEditingController();
   final _start = TextEditingController();
   final _end = TextEditingController();
 
   String _mode = 'split'; // split | edit | hls
+  String _target = 'cpu'; // أي عامل ينفّذ الأمر: cpu | gpu
   final _filmId = TextEditingController();
   final _qualities = TextEditingController(text: '1080,480,240');
   String _r2Info = '';
@@ -57,16 +56,13 @@ class _FilmToolsScreenState extends State<FilmToolsScreen> {
   @override
   void initState() {
     super.initState();
-    _render.text = Store.renderUrl;
-    _stLogin.text = Store.stLogin;
-    _stKey.text = Store.stKey;
     _src.text = widget.sourceUrl;
   }
 
   @override
   void dispose() {
     _ws?.close();
-    for (final c in [_render, _stLogin, _stKey, _src, _start, _end, _filmId, _qualities]) {
+    for (final c in [_src, _start, _end, _filmId, _qualities]) {
       c.dispose();
     }
     super.dispose();
@@ -83,6 +79,7 @@ class _FilmToolsScreenState extends State<FilmToolsScreen> {
     if (_mode == 'hls') {
       return {
         'channel': 'video',
+        'target': _target,
         'command': 'hls_publish',
         'request_id': _rid,
         'source_url': _src.text.trim(),
@@ -94,6 +91,7 @@ class _FilmToolsScreenState extends State<FilmToolsScreen> {
     }
     return {
       'channel': 'video',
+      'target': _target,
       'command': _mode == 'split' ? 'split_tracks' : 'process_video',
       'request_id': _rid,
       'source_url': _src.text.trim(),
@@ -105,13 +103,13 @@ class _FilmToolsScreenState extends State<FilmToolsScreen> {
       'enhance_method': 'تحسين بسيط',
       'normalize_fps': false,
       'audio_source': '',
-      'streamtape_login': _stLogin.text.trim(),
-      'streamtape_key': _stKey.text.trim(),
+      'streamtape_login': Store.stLogin,
+      'streamtape_key': Store.stKey,
     };
   }
 
   String _wsUrl() {
-    var b = _render.text.trim();
+    var b = Store.renderUrl.trim();
     if (b.endsWith('/')) b = b.substring(0, b.length - 1);
     if (b.startsWith('https://')) b = 'wss://${b.substring(8)}';
     if (b.startsWith('http://')) b = 'ws://${b.substring(7)}';
@@ -124,8 +122,8 @@ class _FilmToolsScreenState extends State<FilmToolsScreen> {
       toast(context, 'أدخل رابط مصدر يبدأ بـ https', error: true);
       return;
     }
-    if (_render.text.trim().isEmpty) {
-      toast(context, 'أدخل رابط خادم Render', error: true);
+    if (Store.renderUrl.trim().isEmpty) {
+      toast(context, 'أدخل رابط خادم Render في الإعدادات ← معالجة الفيديو', error: true);
       return;
     }
     if (_mode == 'hls') {
@@ -138,7 +136,6 @@ class _FilmToolsScreenState extends State<FilmToolsScreen> {
         return;
       }
     }
-    await Store.setAll({'render_url': _render.text, 'st_login': _stLogin.text, 'st_key': _stKey.text});
     setState(() {
       _busy = true;
       _stage = 'اتصال بـ Render…';
@@ -285,10 +282,13 @@ class _FilmToolsScreenState extends State<FilmToolsScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('معالجة الفيديو (Kaggle)')),
       body: ListView(padding: const EdgeInsets.fromLTRB(14, 12, 14, 40), children: [
-        sectionHeader('الاتصال', Icons.cloud, Pal.info),
-        field(_render, 'خادم Render', hint: 'wss://render-khayal.onrender.com'),
-        field(_stLogin, 'Streamtape login (اختياري للرفع)'),
-        field(_stKey, 'Streamtape key', obscure: true),
+        const Padding(
+          padding: EdgeInsets.only(bottom: 6),
+          child: Text('خادم Render ومفاتيح Streamtape وKaggle في: الإعدادات ← معالجة الفيديو.',
+              style: TextStyle(fontSize: 12, color: Colors.white54)),
+        ),
+        KagglePanel(wsUrl: _wsUrl),
+        _drop('العامل الذي ينفّذ الأمر', _target, const ['cpu', 'gpu'], (v) => setState(() => _target = v)),
         sectionHeader('المصدر', Icons.movie, Pal.purple),
         field(_src, 'رابط الفيديو (https)'),
         SegmentedButton<String>(

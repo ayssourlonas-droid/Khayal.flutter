@@ -40,6 +40,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final rdKey = TextEditingController(text: Store.rdKey);
   final rdService = TextEditingController(text: Store.rdService);
   final cjKey = TextEditingController(text: Store.cjKey);
+  final renderUrl = TextEditingController(text: Store.renderUrl);
+  final stLogin = TextEditingController(text: Store.stLogin);
+  final stKey = TextEditingController(text: Store.stKey);
+  final kgUser = TextEditingController(text: Store.kgUser);
+  final kgKey = TextEditingController(text: Store.kgKey);
   bool _show = false;
 
   static const _cGithub = Color(0xFFB34DE6);
@@ -75,6 +80,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       'rd_key': rdKey.text,
       'rd_service': rdService.text,
       'cj_key': cjKey.text,
+      'render_url': renderUrl.text,
+      'st_login': stLogin.text,
+      'st_key': stKey.text,
+      'kg_user': kgUser.text,
+      'kg_key': kgKey.text,
       'translate_mode': _trMode,
       'translate_engine': _trEngine,
     });
@@ -333,6 +343,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             const SizedBox(height: 6),
             const Text('اضغط «حفظ» أسفل الشاشة ليُطبَّق الإعداد.', style: TextStyle(fontSize: 12, color: Colors.white54)),
+          ],
+        ),
+
+        _section(
+          icon: Icons.movie_filter,
+          title: 'معالجة الفيديو (Render وStreamtape وKaggle)',
+          color: _cCloud,
+          optional: true,
+          ready: _has([renderUrl]) && (_has([kgUser, kgKey]) || _has([stLogin, stKey])),
+          children: [
+            _note('تستعملها شاشة «معالجة الفيديو» في الأفلام. خادم Render هو وسيط الأوامر بين التطبيق وعامل Kaggle.'),
+            _f(renderUrl, 'خادم Render', hint: 'wss://render-khayal.onrender.com'),
+            _note('Streamtape: لرفع نتائج المعالجة (اختياري). تجده في حسابك ← Account ← API.'),
+            _f(stLogin, 'Streamtape login'),
+            _f(stKey, 'Streamtape key', obscure: !_show),
+            _note('Kaggle: اسم المستخدم ومفتاح API (kaggle.com ← Settings ← API) لقراءة حالة العامل في لمبتي CPU وGPU. '
+                'وللتشغيل من التطبيق أضف السرّين KAGGLE_USERNAME وKAGGLE_KEY أيضاً في أسرار مستودع المشاريع على GitHub.'),
+            _f(kgUser, 'Kaggle username'),
+            _f(kgKey, 'Kaggle key', obscure: !_show),
           ],
         ),
 

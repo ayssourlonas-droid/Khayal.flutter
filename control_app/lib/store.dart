@@ -24,6 +24,9 @@ class Store {
   static String get renderUrl => _s('render_url', 'wss://render-khayal.onrender.com');
   static String get stLogin => _s('st_login');
   static String get stKey => _s('st_key');
+  // حساب Kaggle (لقراءة حالة العامل فقط: لمبتا التشغيل)
+  static String get kgUser => _s('kg_user');
+  static String get kgKey => _s('kg_key');
   // مفتاح TMDB المجاني (اختياري) لفحص مصدر الأفلام
   static String get tmdbKey => _s('tmdb_key');
   static String get aiKey => _s('ai_key');
