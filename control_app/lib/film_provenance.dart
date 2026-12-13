@@ -275,24 +275,133 @@ class Provenance {
     return ProvResult(level, reasons, matches);
   }
 
-  static Future<ProvResult> check({required String title, required String year, required String declared, String extraText = ''}) async {
-    final matches = <ProvMatch>[];
-    final notes = <String>[];
-    try {
-      matches.addAll(await _wikidata(title, year));
-    } catch (e) {
-      notes.add('تعذّر Wikidata: $e');
-    }
-    final key = Store.tmdbKey.trim();
-    if (key.isNotEmpty) {
-      try {
-        matches.addAll(await _tmdb(title, year, key));
-      } catch (e) {
-        notes.add('تعذّر TMDB: $e');
+  static String _norm(String t) => t.toLowerCase().replaceAll(RegExp(r'[^a-z0-9\u0600-\u06ff]+'), ' ').trim();
+
+  /// تراخيص حرة مقبولة كما تكتبها ويكيميديا كومنز.
+  static final _freeCommons = RegExp(r'^(cc0|public domain|pd|cc by(-sa)? \d|cc-by(-sa)?-\d|cc-zero)', caseSensitive: false);
+
+  /// مصدر مستقل 1: ويكيميديا كومنز (يراجعها متطوعون ويوثّقون الرخصة). يرجع (رخصة، رابط) إن تطابق العنوان.
+  static Future<MapEntry<String, String>?> _commons(String title) async {
+    final q = Uri.https('commons.wikimedia.org', '/w/api.php', {
+      'action': 'query', 'generator': 'search', 'gsrsearch': '$title filetype:video', 'gsrnamespace': '6',
+      'gsrlimit': '5', 'prop': 'imageinfo', 'iiprop': 'extmetadata', 'format': 'json', 'origin': '*',
+    });
+    final r = await http.get(q, headers: const {'User-Agent': _ua}).timeout(_timeout);
+    if (r.statusCode != 200) throw Exception('Commons ${r.statusCode}');
+    final j = jsonDecode(utf8.decode(r.bodyBytes));
+    final pages = (j is Map && j['query'] is Map) ? (j['query']['pages'] as Map?) : null;
+    if (pages == null) return null;
+    final nt = _norm(title);
+    if (nt.length < 4) return null;
+    for (final p in pages.values) {
+      if (p is! Map) continue;
+      final pt = _norm('${p['title'] ?? ''}'.replaceFirst(RegExp(r'^File:'), '').replaceAll(RegExp(r'\.\w{2,4}$'), ''));
+      if (!(pt == nt || pt.startsWith(nt) || nt.startsWith(pt))) continue;
+      final ii = p['imageinfo'];
+      if (ii is List && ii.isNotEmpty && ii.first is Map) {
+        final em = (ii.first as Map)['extmetadata'];
+        final lic = em is Map && em['LicenseShortName'] is Map ? '${em['LicenseShortName']['value'] ?? ''}' : '';
+        if (lic.isNotEmpty) return MapEntry(lic, 'https://commons.wikimedia.org/wiki/${Uri.encodeComponent('${p['title']}')}');
       }
     }
+    return null;
+  }
+
+  /// مصدر 2: بيانات archive.org نفسها (المجموعة، الرافع، الإخفاء). رخصتها يصرّح بها الرافع، لذا لا تُعدّ دليلاً مستقلاً
+  /// إلا في مجموعات يديرها الأرشيف أو جهات رسمية معروفة.
+  static Future<Map<String, dynamic>?> _archive(String id) async {
+    final r = await http.get(Uri.https('archive.org', '/metadata/$id'), headers: const {'User-Agent': _ua}).timeout(_timeout);
+    if (r.statusCode != 200) throw Exception('archive.org ${r.statusCode}');
+    final j = jsonDecode(utf8.decode(r.bodyBytes));
+    if (j is! Map) return null;
+    return {...?(j['metadata'] as Map?)?.cast<String, dynamic>(), '_dark': j['is_dark'] == true};
+  }
+
+  static List<String> _list(dynamic v) => v is List ? [for (final e in v) '$e'] : (v == null ? [] : ['$v']);
+
+  static Future<ProvResult> check({required String title, required String year, required String declared, String extraText = '', String archiveId = ''}) async {
+    final matches = <ProvMatch>[];
+    final notes = <String>[];
+    final extra = <String>[];
+    var forceRed = false;
+    var independent = false; // دليل مستقل عن رافع المادة
+
+    final futures = <Future<void>>[];
+    futures.add(() async {
+      try {
+        matches.addAll(await _wikidata(title, year));
+      } catch (e) {
+        notes.add('تعذّر Wikidata: $e');
+      }
+    }());
+    final key = Store.tmdbKey.trim();
+    if (key.isNotEmpty) {
+      futures.add(() async {
+        try {
+          matches.addAll(await _tmdb(title, year, key));
+        } catch (e) {
+          notes.add('تعذّر TMDB: $e');
+        }
+      }());
+    }
+    futures.add(() async {
+      try {
+        final c = await _commons(title);
+        if (c == null) {
+          extra.add('ويكيميديا كومنز: لا مادة بنفس العنوان.');
+        } else if (_freeCommons.hasMatch(c.key.trim())) {
+          independent = true;
+          extra.add('✓ ويكيميديا كومنز توثّق الرخصة «${c.key}» لمادة بنفس العنوان: ${c.value}');
+        } else {
+          extra.add('⚠️ ويكيميديا كومنز تذكر الرخصة «${c.key}» (ليست حرة): ${c.value}');
+        }
+      } catch (e) {
+        notes.add('تعذّر Commons: $e');
+      }
+    }());
+    if (archiveId.isNotEmpty) {
+      futures.add(() async {
+        try {
+          final m = await _archive(archiveId);
+          if (m == null) return;
+          if (m['_dark'] == true) {
+            forceRed = true;
+            extra.add('✗ المادة مُخفاة (dark) في archive.org: سُحبت غالباً لشكوى حقوق أو مخالفة.');
+          }
+          final cols = _list(m['collection']).map((e) => e.toLowerCase()).toList();
+          final uploader = _list(m['uploader']).join(' ');
+          final trusted = cols.any((c) => RegExp(r'prelinger|nasa|library_of_congress|nationalarchives|us_government|usgovernment|feature_films|silent_films|publicdomainmovies|classic_cartoons|classic_tv').hasMatch(c));
+          final community = cols.any((c) => c == 'opensource_movies' || c == 'community' || c.startsWith('opensource'));
+          final lic = _list(m['licenseurl']).join(' ');
+          if (trusted) {
+            independent = true;
+            extra.add('✓ المجموعة في الأرشيف منتقاة: ${cols.take(3).join('، ')}');
+          } else if (community) {
+            extra.add('⚠️ المادة من رفع مجتمعي (${uploader.isEmpty ? 'مجهول' : uploader}) والرخصة المكتوبة هي ما صرّح به الرافع، ولم يراجعها الأرشيف.');
+          }
+          if (lic.isEmpty) extra.add('⚠️ الأرشيف لا يذكر رخصة لهذه المادة.');
+          final possible = _list(m['possible-copyright-status']).join(' ');
+          if (possible.isNotEmpty) extra.add('حالة الحقوق المسجّلة في الأرشيف: $possible');
+          extra.add('آخر تحديث للمادة في الأرشيف: ${_list(m['updatedate']).isNotEmpty ? _list(m['updatedate']).first : (_list(m['publicdate']).isNotEmpty ? _list(m['publicdate']).first : 'غير معروف')}');
+        } catch (e) {
+          notes.add('تعذّر فحص archive.org: $e');
+        }
+      }());
+    }
+    await Future.wait(futures);
+
     final r = judge(declared: declared, year: year, text: '$title $extraText', matches: matches);
-    return ProvResult(r.level, [...r.reasons, ...notes], r.matches);
+    var level = r.level;
+    final reasons = [...r.reasons, ...extra];
+    if (forceRed) level = ProvLevel.red;
+    final strong = _declaredStrong.contains(declared.toUpperCase());
+    if (level == ProvLevel.green && !independent && strong && !r.reasons.any((s) => s.startsWith('✓'))) level = ProvLevel.yellow;
+    if (level == ProvLevel.yellow && independent && declared.isNotEmpty && r.matches.every((m) => m.companies.every(_isFree))) {
+      level = ProvLevel.green;
+      reasons.add('✓ دليل مستقل يؤكد الرخصة ولا جهة تجارية.');
+    }
+    reasons.add('فُحص: ${DateTime.now().toIso8601String().substring(0, 10)} (Wikidata، TMDB، Commons، archive.org). القرار القانوني يظل لك.');
+    return ProvResult(level, [...reasons, ...notes], r.matches);
   }
 }
 

@@ -1,4 +1,7 @@
+import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'actions_api.dart';
 import 'film_consts.dart';
 import 'film_provenance.dart';
@@ -93,10 +96,81 @@ class _FilmFormScreenState extends State<FilmFormScreen> {
       if (widget.prefill != null) _fill(widget.prefill!);
       _nextId();
     }
+    // الرخصة والاعتماد تُجلب تلقائياً من archive.org حين يظهر رابطه في المصدر أو الفيديو
+    source.addListener(_archSoon);
+    video.addListener(_archSoon);
+    if (widget.item != null && licenseUrl.text.trim().isEmpty) _archSoon();
+  }
+
+  Timer? _archT;
+  String _archDone = '';
+  bool _archBusy = false;
+
+  /// معرّف المادة في archive.org من رابط المصدر أو الفيديو (أو فيديو أول حلقة).
+  String? _archiveId() {
+    for (final c in [source.text, video.text, for (final e in _eps) e.video.text]) {
+      final m = RegExp(r'archive\.org/(?:details|download|embed|metadata)/([^/?#\s]+)').firstMatch(c);
+      if (m != null) return Uri.decodeComponent(m.group(1)!);
+    }
+    return null;
+  }
+
+  void _archSoon() {
+    _archT?.cancel();
+    _archT = Timer(const Duration(milliseconds: 1200), () => _autoArchive());
+  }
+
+  /// يجلب من Internet Archive رابط الرخصة وصانع العمل وصفحة المصدر، ويكشف الرخصة ويضبطها.
+  /// تلقائياً مرة واحدة لكل مادة، وإن كان رابط الرخصة فارغاً؛ ويدوياً بالزر في أي وقت.
+  Future<bool> _autoArchive({bool manual = false}) async {
+    final id = _archiveId();
+    if (id == null) {
+      if (manual && mounted) toast(context, 'لا يوجد رابط من archive.org في المصدر أو الفيديو', error: true);
+      return false;
+    }
+    if (!manual && (id == _archDone || licenseUrl.text.trim().isNotEmpty)) return false;
+    if (_archBusy) return false;
+    _archBusy = true;
+    try {
+      final r = await http
+          .get(Uri.https('archive.org', '/metadata/$id'), headers: const {'User-Agent': 'khayal-control/1.0 (film license)'})
+          .timeout(const Duration(seconds: 30));
+      if (r.statusCode != 200) throw Exception('Internet Archive ${r.statusCode}');
+      final j = jsonDecode(utf8.decode(r.bodyBytes));
+      final m = j is Map && j['metadata'] is Map ? Map<String, dynamic>.from(j['metadata'] as Map) : <String, dynamic>{};
+      String one(dynamic v) => v is List ? (v.isEmpty ? '' : '${v.first}') : '${v ?? ''}';
+      final lic = one(m['licenseurl']).trim();
+      final creator = one(m['creator']).trim();
+      if (!mounted) return false;
+      _archDone = id;
+      setState(() {
+        if (source.text.trim().isEmpty) source.text = 'https://archive.org/details/$id';
+        if (credit.text.trim().isEmpty && creator.isNotEmpty) credit.text = creator;
+        if (lic.isNotEmpty) {
+          licenseUrl.text = lic;
+          final d = LicenseDetector.detect(lic);
+          _det = d;
+          if (d.allowed && d.id != null) license = d.id!;
+        }
+      });
+      if (lic.isEmpty) {
+        if (mounted) toast(context, 'الأرشيف لا يذكر رخصة لهذه المادة: راجعها يدوياً', error: true);
+        return false;
+      }
+      if (mounted) toast(context, 'جُلبت الرخصة من الأرشيف، وجارٍ التحقق منها من مصادر أخرى...');
+      _checkProv();
+      return true;
+    } catch (e) {
+      if (manual && mounted) toast(context, 'تعذّر جلب الرخصة: $e', error: true);
+      return false;
+    } finally {
+      _archBusy = false;
+    }
   }
 
   @override
   void dispose() {
+    _archT?.cancel();
     for (final r in [..._audios, ..._subs]) {
       r.dispose();
     }
@@ -431,7 +505,8 @@ class _FilmFormScreenState extends State<FilmFormScreen> {
         year: year.text,
         declared: license,
         extraText: '${desc.text} ${credit.text} ${source.text} ${titleAr.text}',
-      ).timeout(const Duration(seconds: 40));
+        archiveId: _archiveId() ?? '',
+      ).timeout(const Duration(seconds: 45));
     } catch (_) {
       return null;
     }
@@ -449,6 +524,8 @@ class _FilmFormScreenState extends State<FilmFormScreen> {
   }
 
   Future<void> _save() async {
+    // قبل الرفع: إن كان للمادة رابط في الأرشيف ولم تُجلب رخصتها بعد فاجلبها الآن
+    if (licenseUrl.text.trim().isEmpty) await _autoArchive();
     final item = _collect();
     final err = validateFilm(item);
     if (err.isNotEmpty) {
@@ -802,6 +879,12 @@ class _FilmFormScreenState extends State<FilmFormScreen> {
             },
             icon: const Icon(Icons.manage_search),
             label: const Text('كشف الرخصة'),
+          ),
+          const SizedBox(height: 6),
+          OutlinedButton.icon(
+            onPressed: () => _autoArchive(manual: true),
+            icon: const Icon(Icons.cloud_download),
+            label: const Text('جلب الرخصة من archive.org الآن'),
           ),
           if (_det != null)
             Card(
