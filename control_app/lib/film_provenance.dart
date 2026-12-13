@@ -275,7 +275,6 @@ class Provenance {
     return ProvResult(level, reasons, matches);
   }
 
-  static String _norm(String t) => t.toLowerCase().replaceAll(RegExp(r'[^a-z0-9\u0600-\u06ff]+'), ' ').trim();
 
   /// تراخيص حرة مقبولة كما تكتبها ويكيميديا كومنز.
   static final _freeCommons = RegExp(r'^(cc0|public domain|pd|cc by(-sa)? \d|cc-by(-sa)?-\d|cc-zero)', caseSensitive: false);
