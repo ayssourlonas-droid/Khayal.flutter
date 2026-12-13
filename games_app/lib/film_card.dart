@@ -4,7 +4,6 @@ import 'package:flutter/material.dart' hide Text;
 
 import 'l10n.dart';
 import 'app_state.dart';
-import 'colors.dart';
 import 'favorites.dart';
 import 'film_data.dart';
 import 'glow_button.dart';
@@ -62,18 +61,6 @@ class _FilmCardState extends State<FilmCard> {
         child: Stack(
           children: [
             Positioned.fill(child: Image.asset('assets/images/a1a.webp', fit: BoxFit.fill)),
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: const BorderRadius.only(
-                    topRight: Radius.circular(34),
-                    bottomRight: Radius.circular(34),
-                    bottomLeft: Radius.circular(34),
-                  ),
-                  boxShadow: [BoxShadow(color: AppColors.cardShadow.withOpacity(0.7), blurRadius: 30)],
-                ),
-              ),
-            ),
             Padding(
               padding: const EdgeInsets.all(9),
               child: Column(

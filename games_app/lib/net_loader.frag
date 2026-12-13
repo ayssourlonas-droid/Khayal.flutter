@@ -68,11 +68,10 @@ void main() {
     vec2 wp = p - vec2(0.0, 0.02);
     for (int i = 0; i < 3; i++) {
       float radius = 0.09 + float(i) * 0.065;
-      float wave = fract(t * 0.5 - float(i) * 0.33);
-      float pulse = smoothstep(1.0, 0.55, wave);
+      float pulse = 0.5 + 0.5 * sin(6.2831853 * (t * 0.4 - float(i) * 0.16)); // نبض جيبي ناعم بلا قفزة
       float d = sdf_arc(wp, radius, 0.01, radians(-140.0), radians(-40.0));
       float shape = shape_mask(d, aa);
-      vec3 c = mix(uBase.rgb, uPulse.rgb, 0.3 + 0.4 * (1.0 - pulse));
+      vec3 c = mix(uBase.rgb, uPulse.rgb, 0.15 + 0.7 * pulse);
       col.rgb = mix(col.rgb, c, shape * wifi_alpha);
       col.a = max(col.a, shape * wifi_alpha);
     }
@@ -90,12 +89,11 @@ void main() {
     for (int i = 0; i < 4; i++) {
       float bar_h = 0.05 + float(i) * 0.045;
       float bar_x = start_x + float(i) * (bar_w + spacing);
-      float wave = fract(t * 0.5 - float(i) * 0.25);
-      float pulse = smoothstep(1.0, 0.55, wave);
+      float pulse = 0.5 + 0.5 * sin(6.2831853 * (t * 0.4 - float(i) * 0.14));
       vec2 bp = p - vec2(bar_x, 0.06 - bar_h * 0.5);
       float d = sdf_box(bp, vec2(bar_w * 0.5, bar_h * 0.5));
       float shape = shape_mask(d, aa);
-      vec3 c = mix(uBase.rgb, uPulse.rgb, 0.2 + 0.5 * (1.0 - pulse));
+      vec3 c = mix(uBase.rgb, uPulse.rgb, 0.15 + 0.7 * pulse);
       col.rgb = mix(col.rgb, c, shape * data_alpha);
       col.a = max(col.a, shape * data_alpha);
     }
@@ -103,14 +101,14 @@ void main() {
 
   float total_alpha = max(wifi_alpha, data_alpha);
   if (total_alpha > 0.01) {
-    bool toggle = mod(floor(t * 0.9), 2.0) < 1.0;
+    float tg = 0.5 + 0.5 * sin(t * 2.2); // تبديل ناعم بدل القلب المفاجئ
     vec2 ap = p - vec2(0.16, -0.02);
     float up_d = sdf_triangle(ap - vec2(0.0, -0.025), 0.02, 1.0);
     float down_d = sdf_triangle(ap - vec2(0.0, 0.02), 0.02, 0.0);
     float up_s = shape_mask(up_d, aa);
     float down_s = shape_mask(down_d, aa);
-    vec3 up_c = toggle ? uBase.rgb : uPulse.rgb;
-    vec3 down_c = toggle ? uPulse.rgb : uBase.rgb;
+    vec3 up_c = mix(uPulse.rgb, uBase.rgb, tg);
+    vec3 down_c = mix(uBase.rgb, uPulse.rgb, tg);
     col.rgb = mix(col.rgb, up_c, up_s * total_alpha);
     col.a = max(col.a, up_s * total_alpha);
     col.rgb = mix(col.rgb, down_c, down_s * total_alpha);

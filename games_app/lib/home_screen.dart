@@ -10,6 +10,7 @@ import 'design.dart';
 import 'favorites.dart';
 import 'game_card.dart';
 import 'glow_button.dart';
+import 'nav_icon.dart';
 import 'nav.dart';
 import 'net_loader.dart';
 import 'pull_refresh.dart';
@@ -348,10 +349,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             },
           ),
           Expanded(
-            child: GodotGradientBox(
-              homeGradient,
-              child: Design(builder: (context, h) => _content(h)),
-            ),
+            child: LayoutBuilder(builder: (ctx, cs) {
+              final dh = cs.maxHeight / (cs.maxWidth / kDesignWidth);
+              return GodotGradientBox(
+                homeGradientFor(225, dh), // الشريط البنفسجي يمر بمنتصف أيقونات التنقل بالضبط
+                child: Design(builder: (context, h) => _content(h)),
+              );
+            }),
           ),
         ],
       ),
@@ -398,14 +402,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           bottom: 160,
           left: 0,
           right: 0,
-          height: 100,
+          height: 130,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             textDirection: TextDirection.rtl,
             children: [
-              _icon('assets/images/a1u.webp', 170, 100, () => _movePage(0)),
+              _icon('assets/images/a2v.webp', 230, 128, () => _movePage(1)),
               const SizedBox(width: 20),
-              _icon('assets/images/a2v.webp', 170, 100, () => _movePage(1)),
+              _icon('assets/images/a1u.webp', 170, 100, () => _movePage(0)),
               const SizedBox(width: 20), // [أفلام] بجانب أيقونة الألعاب وبالصورة نفسها
               _icon('assets/images/a1y.webp', 170, 100, _openFilms),
             ],
@@ -520,10 +524,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     );
   }
 
-  Widget _icon(String asset, double w, double h, VoidCallback onTap) => GlowButton(
-        onTap: onTap,
-        child: SizedBox(width: w, height: h, child: Image.asset(asset, fit: BoxFit.contain)),
-      );
+  Widget _icon(String asset, double w, double h, VoidCallback onTap) => NavIcon(asset, w, h, onTap);
 
   // صفحة الرئيسية: تابع اللعب ← المفضلة ← لعبة اليوم والاقتراحات
   Widget _homePage() {

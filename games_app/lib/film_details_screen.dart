@@ -473,7 +473,6 @@ class _FilmDetailsScreenState extends State<FilmDetailsScreen> with SingleTicker
             ),
           ),
           _toolsBar(),
-          Positioned(right: 25, top: h / 2 + 100, width: 200, child: _langBadges()),
           Positioned(
             right: 25,
             top: h / 2 - 10,
@@ -503,29 +502,11 @@ class _FilmDetailsScreenState extends State<FilmDetailsScreen> with SingleTicker
 
   String _trackLabel(FilmTrack t) => t.title.isNotEmpty ? t.title : (L10n.options[t.lang] ?? (t.lang.isNotEmpty ? t.lang : '—'));
 
-  Widget _langBadges() {
-    Widget badge(String asset, List<FilmTrack> tracks, String title) => GlowButton(
-          onTap: () => showAlertPopup(context,
-              title: title, message: tracks.map(_trackLabel).join('، '), buttons: const [PopupBtn(' موافق ', 2)]),
-          child: SizedBox(
-            width: 96,
-            height: 100,
-            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              KIcon(asset, 64),
-              Text('${tracks.length}', style: const TextStyle(fontSize: 30, color: Colors.white, fontWeight: FontWeight.w700)),
-            ]),
-          ),
-        );
-    final dubs = _dubs, subs = _subTracks;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      textDirection: TextDirection.rtl,
-      children: [
-        if (dubs.length > 1) badge(KIcons.voiceVideo, dubs, 'الدبلجات المتوفرة'),
-        if (subs.isNotEmpty) badge(KIcons.translate, subs, 'الترجمات المتوفرة'),
-      ],
-    );
-  }
+  /// نافذة الدبلجات/الترجمات المتوفرة (من شريط الأدوات العلوي).
+  void _showTracks(String title, List<FilmTrack> tracks, String none) => showAlertPopup(context,
+      title: title,
+      message: tracks.isEmpty ? none : tracks.map(_trackLabel).join('، '),
+      buttons: const [PopupBtn(' موافق ', 2)]);
 
   // ───── الشريط الدائم تحت الكرت ─────
   /// نجمة زر التقييم: مفرّغة قبل التقييم، وتمتلئ بالأزرق من الأسفل بنسبة نجوم اختياره (4 من 5 = 80%).
@@ -655,9 +636,11 @@ class _FilmDetailsScreenState extends State<FilmDetailsScreen> with SingleTicker
   }
 
   // ───── شريط الأدوات (ينزلق من الزر أعلى اليسار) ─────
-  List<(IconData, String, VoidCallback)> get _tools => [
+  List<(Object, String, VoidCallback)> get _tools => [
+        (KIcons.voiceVideo, 'الدبلجات', () => _showTracks('الدبلجات المتوفرة', _dubs, 'لا توجد دبلجات لهذا العمل بعد')),
+        (KIcons.translate, 'الترجمات', () => _showTracks('الترجمات المتوفرة', _subTracks, 'لا توجد ترجمات لهذا العمل بعد')),
         (Icons.flag_rounded, 'إبلاغ', _report),
-        (Icons.ios_share_rounded, 'مشاركة', _shareApp),
+        (const KPair(KIcons.shareOutline, KIcons.share), 'مشاركة', _shareApp),
       ];
 
   Widget _toolsBar() {
@@ -738,7 +721,9 @@ class _FilmDetailsScreenState extends State<FilmDetailsScreen> with SingleTicker
                               child: SizedBox(
                                 width: btn,
                                 height: 100,
-                                child: Icon(t.$1, size: 60, color: Colors.white),
+                                child: t.$1 is KPair
+                                    ? KIconPress(t.$1 as KPair, 78)
+                                    : (t.$1 is String ? KIcon(t.$1 as String, 78) : Icon(t.$1 as IconData, size: 60, color: Colors.white)),
                               ),
                             ),
                         ],

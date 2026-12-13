@@ -26,7 +26,7 @@ class NetLoader extends StatefulWidget {
     this.loading = true,
     this.baseColor = Colors.white,
     this.pulseColor = AppColors.netPulse,
-    this.bgOverlay = const Color.fromRGBO(26, 26, 26, 0.7),
+    this.bgOverlay = const Color(0x00000000), // بلا خلفية: الرمز وحده
     this.fade = true,
   });
 

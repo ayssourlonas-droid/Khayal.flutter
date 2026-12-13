@@ -95,6 +95,32 @@ final audioCoverGradient = _Spec.radial(
   ],
 );
 
+/// خلفية الصفحتين الرئيسيتين: الشريط البنفسجي السفلي يتمركز عند [centerDesign] (وحدات تصميم من الأسفل)،
+/// أرقّ من الأصل بنحو الربع وأخفّ قليلاً، وبنفسج الأعلى أخفّ بنحو العُشر.
+GodotGradient homeGradientFor(double centerDesign, double designHeight) {
+  final c = (centerDesign / designHeight).clamp(0.07, 0.3).toDouble();
+  final peak = _c(0.323, 0.0005, 0.351);
+  Color k(double f) => Color.lerp(_c(0, 0, 0), peak, f)!;
+  return _Spec.linear(
+    const Offset(1, 1),
+    const Offset(1, 0),
+    [0, c - 0.046, c - 0.023, c, c + 0.027, c + 0.055, 0.825455, 0.89459455, 0.89628375, 0.89797294, 1],
+    [
+      _c(0, 0, 0),
+      _c(0, 0, 0),
+      k(0.35),
+      peak,
+      k(0.35),
+      _c(0, 0, 0),
+      _c(0.16, 6.4e-5, 0.19),
+      _c(0.177, 7.1e-5, 0.21),
+      _c(0.095, 2.4e-5, 0.116),
+      _c(0, 0, 0),
+      _c(0.58, 0.00137, 0.726),
+    ],
+  );
+}
+
 /// وصف تدرج بنفس دلالات GradientTexture2D في جودوت (إحداثيات UV بين 0 و 1).
 class _Spec {
   final bool radial;

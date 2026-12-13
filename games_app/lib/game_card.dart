@@ -3,7 +3,6 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import 'app_state.dart';
-import 'colors.dart';
 import 'favorites.dart';
 import 'glow_button.dart';
 import 'net_loader.dart';
@@ -65,18 +64,6 @@ class _GameCardState extends State<GameCard> {
               child: Image.asset('assets/images/a1a.webp', fit: BoxFit.fill),
             ),
             // الوميض الخارجي (ظل بنفسجي)
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: const BorderRadius.only(
-                    topRight: Radius.circular(34),
-                    bottomRight: Radius.circular(34),
-                    bottomLeft: Radius.circular(34),
-                  ),
-                  boxShadow: [BoxShadow(color: AppColors.cardShadow.withOpacity(0.7), blurRadius: 30)],
-                ),
-              ),
-            ),
             Padding(
               padding: const EdgeInsets.all(9),
               child: Column(

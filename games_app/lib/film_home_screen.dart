@@ -15,6 +15,7 @@ import 'film_card.dart';
 import 'film_data.dart';
 import 'film_details_screen.dart';
 import 'glow_button.dart';
+import 'nav_icon.dart';
 import 'nav.dart';
 import 'net_loader.dart';
 import 'pull_refresh.dart';
@@ -285,10 +286,13 @@ class _FilmHomeScreenState extends State<FilmHomeScreen> with SingleTickerProvid
             },
           ),
           Expanded(
-            child: GodotGradientBox(
-              homeGradient,
-              child: Design(builder: (context, h) => _content(h)),
-            ),
+            child: LayoutBuilder(builder: (ctx, cs) {
+              final dh = cs.maxHeight / (cs.maxWidth / kDesignWidth);
+              return GodotGradientBox(
+                homeGradientFor(225, dh), // الشريط البنفسجي يمر بمنتصف أيقونات التنقل بالضبط
+                child: Design(builder: (context, h) => _content(h)),
+              );
+            }),
           ),
         ],
       ),
@@ -335,14 +339,14 @@ class _FilmHomeScreenState extends State<FilmHomeScreen> with SingleTickerProvid
           bottom: 160,
           left: 0,
           right: 0,
-          height: 100,
+          height: 130,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             textDirection: TextDirection.rtl,
             children: [
-              _icon('assets/images/a1u.webp', 170, 100, () => Navigator.of(context).pop<int>(0)), // الرئيسية الموحّدة
+              _icon('assets/images/a2v.webp', 230, 128, () => Navigator.of(context).pop<int>(1)), // شبكة الألعاب
               const SizedBox(width: 20),
-              _icon('assets/images/a2v.webp', 170, 100, () => Navigator.of(context).pop<int>(1)), // شبكة الألعاب
+              _icon('assets/images/a1u.webp', 170, 100, () => Navigator.of(context).pop<int>(0)), // الرئيسية الموحّدة
               const SizedBox(width: 20),
               _icon('assets/images/a1y.webp', 170, 100, () => _movePage(1)), // الأفلام
             ],
@@ -457,10 +461,7 @@ class _FilmHomeScreenState extends State<FilmHomeScreen> with SingleTickerProvid
     );
   }
 
-  Widget _icon(String asset, double w, double h, VoidCallback onTap) => GlowButton(
-        onTap: onTap,
-        child: SizedBox(width: w, height: h, child: Image.asset(asset, fit: BoxFit.contain)),
-      );
+  Widget _icon(String asset, double w, double h, VoidCallback onTap) => NavIcon(asset, w, h, onTap);
 
   // صفحة الشبكة (3 أعمدة)
   Widget _gridPage() {

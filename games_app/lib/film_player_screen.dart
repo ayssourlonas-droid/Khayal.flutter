@@ -61,7 +61,7 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
   int _gKind = 0; // 0 لا شيء، 1 صوت، 2 سطوع
   bool _hud = false;
   Timer? _hudTimer;
-  double _vol = 100, _volBefore = 100; // مستوى الصوت 0..100 (الأيقونة تتبدل حسب المستوى)
+  double _vol = 100; // مستوى الصوت 0..100 (الأيقونة تتبدل حسب المستوى)
   bool _fbVisible = false, _fbForward = true;
   Timer? _fbTimer, _hideTimer, _saveTimer;
   int _tapSide = 0; // -1 يسار، 1 يمين
@@ -79,7 +79,9 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
   int _subIdx = -1; // -1 = بدون ترجمة
 
   // العرض
-  BoxFit _fit = BoxFit.contain;
+  // أوضاع الإطار: 0 الحجم الأصلي (هامش على الجانبين)، 1 ملء الشاشة (تمديد)، 2 سينمائي عريض 2.39:1 (هامش أعلى وأسفل)
+  int _mode = 0;
+  BoxFit get _fit => _mode == 1 ? BoxFit.fill : (_mode == 2 ? BoxFit.cover : BoxFit.contain);
   double _rate = 1.0;
 
   @override
@@ -326,18 +328,6 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
   }
 
   // ───── العناصر المساعدة ─────
-  void _toggleMute() {
-    if (_vol > 0) {
-      _volBefore = _vol;
-      _vol = 0;
-    } else {
-      _vol = _volBefore > 0 ? _volBefore : 100;
-    }
-    _player.setVolume(_vol);
-    setState(() {});
-    _scheduleHide();
-  }
-
   void _scheduleHide() {
     _hideTimer?.cancel();
     _hideTimer = Timer(const Duration(seconds: 4), () {
@@ -494,7 +484,14 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
   }
 
   Future<void> _setAudio(int i, {bool remember = true}) async {
-    if (i < 0 || i >= _audios.length) return;
+    if (i < 0) {
+      try {
+        await _player.setAudioTrack(AudioTrack.auto());
+      } catch (_) {}
+      if (mounted) setState(() => _audioIdx = -1);
+      return;
+    }
+    if (i >= _audios.length) return;
     final t = _audios[i];
     try {
       await _player.setAudioTrack(AudioTrack.uri(t.url, title: _trackName(t, i, 'صوت'), language: t.lang));
@@ -535,10 +532,15 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
   }
 
   void _audioMenu() {
-    if (_audios.length < 2) return;
-    final items = [for (var i = 0; i < _audios.length; i++) MapEntry(_trackName(_audios[i], i, 'صوت'), i)];
+    final items = <MapEntry<String, int>>[
+      const MapEntry('صوت الفيلم الأصلي', -1),
+      for (var i = 0; i < _audios.length; i++) MapEntry(_trackName(_audios[i], i, 'صوت'), i),
+    ];
     _pickSheet<int>('الصوت', items, _audioIdx, (i) => _setAudio(i));
   }
+
+  /// أصلي ← ملء الشاشة ← سينمائي عريض ← أصلي.
+  void _cycleFit() => setState(() => _mode = (_mode + 1) % 3);
 
   Future<void> _speedMenu() async {
     _hideTimer?.cancel();
@@ -614,12 +616,20 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
             return Stack(
               fit: StackFit.expand,
               children: [
-                Video(
-                  controller: _video,
-                  controls: NoVideoControls,
-                  fit: _fit,
-                  fill: Colors.black,
-                  subtitleViewConfiguration: const SubtitleViewConfiguration(visible: false),
+                // السينمائي: إطار عريض 2.39:1 في الوسط (هامش أسود أعلى وأسفل) والصورة تملؤه دون تشويه
+                Center(
+                  child: ClipRect(
+                    child: AspectRatio(
+                      aspectRatio: _mode == 2 ? 2.39 : box.maxWidth / box.maxHeight,
+                      child: Video(
+                        controller: _video,
+                        controls: NoVideoControls,
+                        fit: _fit,
+                        fill: Colors.black,
+                        subtitleViewConfiguration: const SubtitleViewConfiguration(visible: false),
+                      ),
+                    ),
+                  ),
                 ),
                 // طبقة اللمس
                 GestureDetector(
@@ -742,8 +752,7 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
                   style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
             ),
             icon(Icons.speed_rounded, _speedMenu, tip: 'السرعة'),
-            if (_audios.length > 1)
-              IconButton(
+            IconButton(
                 onPressed: () {
                   _audioMenu();
                   _scheduleHide();
@@ -751,8 +760,7 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
                 tooltip: 'الدبلجة',
                 icon: KIcon(KIcons.voiceVideo, 34), // تبديل الدبلجات
               ),
-            if (_subTracks.isNotEmpty)
-              IconButton(
+            IconButton(
                 onPressed: () {
                   _subtitleMenu();
                   _scheduleHide();
@@ -765,12 +773,11 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
             icon(Icons.timer_rounded, _pickSkip, tip: 'مدة التقديم'),
             IconButton(
               onPressed: () {
-                // ثلاثة أوضاع: عادي ← ملء (قص الأطراف) ← طويل سينمائي (تمديد لملء الشاشة) ← عادي
-                setState(() => _fit = _fit == BoxFit.contain ? BoxFit.cover : (_fit == BoxFit.cover ? BoxFit.fill : BoxFit.contain));
+                _cycleFit();
                 _scheduleHide();
               },
-              tooltip: _fit == BoxFit.contain ? 'ملء الشاشة' : (_fit == BoxFit.cover ? 'طويل سينمائي' : 'الحجم العادي'),
-              icon: KIcon(_fit == BoxFit.contain ? KIcons.fitWide : (_fit == BoxFit.cover ? KIcons.fitFill : KIcons.fitTall), 34),
+              tooltip: _mode == 0 ? 'ملء الشاشة' : (_mode == 1 ? 'الوضع السينمائي' : 'الحجم الأصلي'),
+              icon: KIcon(_mode == 0 ? KIcons.fitTall : (_mode == 1 ? KIcons.fitFill : KIcons.fitWide), 34),
             ),
           ]),
         ),
@@ -859,35 +866,6 @@ class _FilmPlayerScreenState extends State<FilmPlayerScreen> with WidgetsBinding
             ),
             const SizedBox(width: 14),
             Text(fmtTime(_dur), style: const TextStyle(color: Colors.white, fontSize: 16)),
-            const SizedBox(width: 10),
-            GestureDetector(onTap: _toggleMute, child: KIcon(KIcons.volume(_vol), 34)),
-            SizedBox(
-              width: 110,
-              child: Directionality(
-                textDirection: TextDirection.ltr,
-                child: SliderTheme(
-                  data: SliderTheme.of(context).copyWith(
-                    trackHeight: 3,
-                    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
-                    overlayShape: SliderComponentShape.noOverlay,
-                    activeTrackColor: Colors.white,
-                    inactiveTrackColor: Colors.white24,
-                    thumbColor: Colors.white,
-                  ),
-                  child: Slider(
-                    min: 0,
-                    max: 100,
-                    value: _vol,
-                    onChangeStart: (_) => _hideTimer?.cancel(),
-                    onChanged: (v) {
-                      setState(() => _vol = v);
-                      _player.setVolume(v);
-                    },
-                    onChangeEnd: (_) => _scheduleHide(),
-                  ),
-                ),
-              ),
-            ),
           ]),
         ),
         ),
