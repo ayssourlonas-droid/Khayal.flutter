@@ -1,7 +1,7 @@
-name: gamehub_control
-description: تطبيق التحكم بألعاب الويب (Flutter) — نسخة معاد كتابتها من مشروع Godot "mota7akm".
+name: rafiq_adhakirin
+description: رفيق الذاكرين — تطبيق إسلامي (قرآن، تفسير، مصحف).
 publish_to: "none"
-version: 1.0.0+1
+version: 0.1.0+1
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
@@ -9,26 +9,26 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  http: ^1.2.2
-  crypto: ^3.0.5
-  shared_preferences: ^2.3.2
-  image_picker: ^1.1.2
-  webview_flutter: ^4.9.0
-  url_launcher: ^6.3.0
-  pinenacl: ^0.6.0
-
-dev_dependencies:
-  flutter_test:
-    sdk: flutter
-  flutter_lints: ^4.0.0
-  flutter_launcher_icons: ^0.14.1
+  shared_preferences: ^2.2.3
+  scrollable_positioned_list: ^0.3.8
+  flutter_local_notifications: ^19.0.0
+  geolocator: ^13.0.2
+  timezone: ^0.10.0
 
 flutter:
   uses-material-design: true
+
+  # كل مسارات الملفات الإضافية تُعرَّف هنا مرة واحدة (لا تحتاج لمسها عند الرفع)
   assets:
+    - assets/data/
+    - assets/data/tafsir_muyassar/
+    - assets/models/
     - assets/images/
 
-flutter_launcher_icons:
-  android: true
-  ios: false
-  image_path: "assets/images/app_icon.png"
+  fonts:
+    - family: UthmanicHafs
+      fonts:
+        - asset: assets/fonts/UthmanicHafs_v22.ttf
+
+  shaders:
+    - assets/shaders/page_curl.frag
