@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'actions_api.dart';
 import 'store.dart';
 import 'theme.dart';
@@ -11,7 +10,7 @@ import 'ui.dart';
 /// لوحة تشغيل/إيقاف عامل Kaggle من التطبيق بلا فتح Kaggle: لمبة لكل عامل (CPU وGPU).
 /// - التشغيل: workflow «kaggle-worker.yml» في مستودع المشاريع يدفع الدفتر عبر Kaggle API (kaggle kernels push).
 /// - الإيقاف: أمر shutdown عبر Render إلى العامل فيغلق نفسه (والعامل يغلق نفسه أيضاً بعد خمول).
-/// - اللمبة: حالة الدفتر من Kaggle API نفسه (اسم المستخدم والمفتاح من الإعدادات ← معالجة الفيديو).
+/// - اللمبة: حالة تشغيل الـworkflow في GitHub (يبقى يعمل ما دام الدفتر يعمل على Kaggle)، فلا يحمل التطبيق أي مفتاح Kaggle.
 class KagglePanel extends StatefulWidget {
   final String Function() wsUrl;
   const KagglePanel({super.key, required this.wsUrl});
@@ -40,60 +39,42 @@ class _KagglePanelState extends State<KagglePanel> {
     super.dispose();
   }
 
-  String _slug(String kind) => 'khayal-video-$kind';
-
   Future<void> _refresh() async {
-    final u = Store.kgUser.trim(), k = Store.kgKey.trim();
-    if (u.isEmpty || k.isEmpty) {
-      if (mounted) setState(() => _notes['cpu'] = _notes['gpu'] = 'أدخل اسم مستخدم Kaggle ومفتاحه في الإعدادات');
-      return;
-    }
-    for (final kind in ['cpu', 'gpu']) {
-      try {
-        final r = await http.get(
-          Uri.https('www.kaggle.com', '/api/v1/kernels/status', {'userName': u, 'kernelSlug': _slug(kind)}),
-          headers: {'Authorization': 'Basic ${base64Encode(utf8.encode('$u:$k'))}', 'Accept': 'application/json'},
-        ).timeout(const Duration(seconds: 20));
-        if (!mounted) return;
-        if (r.statusCode == 404) {
-          setState(() {
+    try {
+      final runs = await ActionsApi.runs('kaggle-worker.yml', n: 15); // الأحدث أولاً
+      if (!mounted) return;
+      setState(() {
+        for (final kind in ['cpu', 'gpu']) {
+          final r = runs.where((e) => '${e['display_title'] ?? e['name'] ?? ''}'.toLowerCase().contains('kaggle $kind')).toList();
+          if (r.isEmpty) {
             _lamps[kind] = _Lamp.off;
             _notes[kind] = 'لم يُشغَّل بعد';
-          });
-          continue;
-        }
-        if (r.statusCode != 200) {
-          setState(() {
-            _lamps[kind] = _Lamp.unknown;
-            _notes[kind] = 'Kaggle ردّ ${r.statusCode}';
-          });
-          continue;
-        }
-        final j = jsonDecode(utf8.decode(r.bodyBytes));
-        final st = '${j is Map ? j['status'] ?? '' : ''}'.toLowerCase();
-        setState(() {
-          if (st.contains('running')) {
+            continue;
+          }
+          final st = '${r.first['status']}', cc = '${r.first['conclusion'] ?? ''}';
+          if (st == 'in_progress') {
             _lamps[kind] = _Lamp.on;
             _notes[kind] = 'يعمل';
-          } else if (st.contains('queued')) {
+          } else if (st == 'queued' || st == 'waiting' || st == 'requested' || st == 'pending') {
             _lamps[kind] = _Lamp.queued;
             _notes[kind] = 'في الانتظار';
-          } else if (st.contains('error') || st.contains('fail')) {
+          } else if (cc == 'failure' || cc == 'timed_out') {
             _lamps[kind] = _Lamp.error;
-            final m = j is Map ? '${j['failureMessage'] ?? ''}' : '';
-            _notes[kind] = m.isEmpty ? 'توقف بخطأ' : m;
+            _notes[kind] = 'فشل: راجع شاشة Actions';
           } else {
             _lamps[kind] = _Lamp.off;
             _notes[kind] = 'متوقف';
           }
-        });
-      } catch (e) {
-        if (mounted) {
-          setState(() {
-            _lamps[kind] = _Lamp.unknown;
-            _notes[kind] = 'تعذّر قراءة الحالة';
-          });
         }
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          for (final k in ['cpu', 'gpu']) {
+            _lamps[k] = _Lamp.unknown;
+            _notes[k] = 'تعذّر قراءة الحالة من GitHub';
+          }
+        });
       }
     }
   }
