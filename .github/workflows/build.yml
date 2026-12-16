@@ -61,6 +61,15 @@ jobs:
         with:
           path: ${{ runner.temp }}/gradle-8.9-bin.zip
           key: gradle-dist-8.9-bin
+      - name: Cache Gradle dependencies (تجنّب تنزيل المكتبات من Maven كل مرة)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-deps-${{ runner.os }}-${{ hashFiles('**/pubspec.yaml') }}
+          restore-keys: |
+            gradle-deps-${{ runner.os }}-
       - name: Prefetch Gradle (retry on network errors)
         run: bash ../.github/scripts/fetch_gradle.sh android
       - name: Prepare signing key
@@ -151,6 +160,15 @@ jobs:
         with:
           path: ${{ runner.temp }}/gradle-8.9-bin.zip
           key: gradle-dist-8.9-bin
+      - name: Cache Gradle dependencies (تجنّب تنزيل المكتبات من Maven كل مرة)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-deps-${{ runner.os }}-${{ hashFiles('**/pubspec.yaml') }}
+          restore-keys: |
+            gradle-deps-${{ runner.os }}-
       - name: Prefetch Gradle (retry on network errors)
         run: bash ../.github/scripts/fetch_gradle.sh android
       - name: Prepare signing key
