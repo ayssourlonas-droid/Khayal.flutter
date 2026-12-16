@@ -13,9 +13,18 @@ import 'ui.dart';
 /// - اللمبة: حالة تشغيل الـworkflow في GitHub (يبقى يعمل ما دام الدفتر يعمل على Kaggle)، فلا يحمل التطبيق أي مفتاح Kaggle.
 class KagglePanel extends StatefulWidget {
   final String Function() wsUrl;
-  const KagglePanel({super.key, required this.wsUrl});
+  const KagglePanel({super.key, this.wsUrl = kaggleWsUrl});
   @override
   State<KagglePanel> createState() => _KagglePanelState();
+}
+
+/// رابط WebSocket لخادم Render من الإعدادات.
+String kaggleWsUrl() {
+  var b = Store.renderUrl.trim();
+  if (b.endsWith('/')) b = b.substring(0, b.length - 1);
+  if (b.startsWith('https://')) b = 'wss://${b.substring(8)}';
+  if (b.startsWith('http://')) b = 'ws://${b.substring(7)}';
+  return '$b/ws/godot';
 }
 
 enum _Lamp { off, queued, on, error, unknown }

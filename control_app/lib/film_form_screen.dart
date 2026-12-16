@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'actions_api.dart';
 import 'film_consts.dart';
+import 'film_editor_screen.dart';
 import 'film_provenance.dart';
 import 'github.dart';
 import 'image_field.dart';
+import 'kaggle_panel.dart';
 import 'license_detect.dart';
 import 'license_policy.dart';
 import 'theme.dart';
@@ -866,6 +868,26 @@ class _FilmFormScreenState extends State<FilmFormScreen> {
             ),
           ),
           ] else ..._episodesUi(),
+          const SizedBox(height: 14),
+          sectionHeader('معالجة الفيديو (Kaggle)', Icons.movie_filter, Pal.purple),
+          const KagglePanel(),
+          if (!_series)
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.tonalIcon(
+                style: FilledButton.styleFrom(foregroundColor: Pal.purple),
+                onPressed: () {
+                  final u = video.text.trim();
+                  if (!u.startsWith('https://')) {
+                    toast(context, 'أدخل رابط الفيديو أولاً (https)', error: true);
+                    return;
+                  }
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => FilmEditorScreen(videoUrl: u)));
+                },
+                icon: const Icon(Icons.content_cut),
+                label: const Text('محرر الفيديو (قص، طمس، تدوير…)'),
+              ),
+            ),
           const SizedBox(height: 14),
           sectionHeader('الرخصة والاعتماد', Icons.verified_user, Pal.lime),
           field(licProbe, 'ألصق رابط الرخصة أو نصها لكشفها تلقائياً', type: TextInputType.url),

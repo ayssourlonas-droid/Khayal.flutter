@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'film_consts.dart';
-import 'kaggle_panel.dart';
 import 'github.dart';
 import 'store.dart';
 import 'theme.dart';
@@ -23,7 +22,10 @@ const bool _kShowHls = false;
 
 class FilmToolsScreen extends StatefulWidget {
   final String sourceUrl;
-  const FilmToolsScreen({super.key, this.sourceUrl = ''});
+  /// عمليات جاهزة من محرر الفيديو (قص، طمس…). مع autoSend يُرسل الأمر فور فتح الشاشة.
+  final List<Map<String, dynamic>> extraOps;
+  final bool autoSend;
+  const FilmToolsScreen({super.key, this.sourceUrl = '', this.extraOps = const [], this.autoSend = false});
   @override
   State<FilmToolsScreen> createState() => _FilmToolsScreenState();
 }
@@ -57,6 +59,8 @@ class _FilmToolsScreenState extends State<FilmToolsScreen> {
   void initState() {
     super.initState();
     _src.text = widget.sourceUrl;
+    if (widget.extraOps.isNotEmpty) _mode = 'edit';
+    if (widget.autoSend) WidgetsBinding.instance.addPostFrameCallback((_) => _send());
   }
 
   @override
@@ -76,6 +80,7 @@ class _FilmToolsScreenState extends State<FilmToolsScreen> {
       ops.add({'id': 'trim', 'label': 'قص', 'value': {'start': s, 'end': e}});
     }
     if (_fade) ops.add({'id': 'fade', 'label': 'فيد', 'value': null});
+    if (_mode == 'edit') ops.addAll(widget.extraOps.where((o) => !ops.any((x) => x['id'] == o['id'])));
     if (_mode == 'hls') {
       return {
         'channel': 'video',
@@ -284,10 +289,9 @@ class _FilmToolsScreenState extends State<FilmToolsScreen> {
       body: ListView(padding: const EdgeInsets.fromLTRB(14, 12, 14, 40), children: [
         const Padding(
           padding: EdgeInsets.only(bottom: 6),
-          child: Text('خادم Render ومفاتيح Streamtape وKaggle في: الإعدادات ← معالجة الفيديو.',
+          child: Text('خادم Render ومفاتيح Streamtape في: الإعدادات ← معالجة الفيديو. تشغيل Kaggle وإيقافه من شاشة تعديل الفيلم.',
               style: TextStyle(fontSize: 12, color: Colors.white54)),
         ),
-        KagglePanel(wsUrl: _wsUrl),
         _drop('العامل الذي ينفّذ الأمر', _target, const ['cpu', 'gpu'], (v) => setState(() => _target = v)),
         sectionHeader('المصدر', Icons.movie, Pal.purple),
         field(_src, 'رابط الفيديو (https)'),
