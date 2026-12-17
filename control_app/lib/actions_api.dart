@@ -80,6 +80,13 @@ class ActionsApi {
     return _list(_ok(r), 'workflow_runs');
   }
 
+  /// أحدث التشغيلات لكل workflows المستودع (طلب واحد).
+  static Future<List<Map<String, dynamic>>> allRuns({int n = 30}) async {
+    _need();
+    final r = await http.get(_u('/actions/runs', {'per_page': '$n'}), headers: _h()).timeout(_timeout);
+    return _list(_ok(r), 'workflow_runs');
+  }
+
   static Future<Map<String, dynamic>> run(int runId) async {
     final r = await http.get(_u('/actions/runs/$runId'), headers: _h()).timeout(_timeout);
     return Map<String, dynamic>.from(_ok(r) as Map);

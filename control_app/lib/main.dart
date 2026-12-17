@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'store.dart';
 import 'theme.dart';
 import 'home_screen.dart';
+import 'side_panels.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -18,7 +19,8 @@ class AdminApp extends StatelessWidget {
       title: 'Game Control',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
-      builder: (c, child) => Directionality(textDirection: TextDirection.rtl, child: child!),
+      navigatorKey: navKey,
+      builder: (c, child) => Directionality(textDirection: TextDirection.rtl, child: PanelHost(child: child!)),
       home: const HomeScreen(),
     );
   }

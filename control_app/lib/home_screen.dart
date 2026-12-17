@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'bg_status.dart';
+import 'jobs_service.dart';
+import 'side_panels.dart';
 import 'store.dart';
 import 'theme.dart';
 import 'fonts_screen.dart';
@@ -18,12 +22,26 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   Future<void> _go(Widget w) async {
+    HapticFeedback.selectionClick();
     await Navigator.push(context, MaterialPageRoute(builder: (_) => w));
     if (mounted) setState(() {});
   }
 
+  int _n = 0; // ترتيب ظهور العناصر (حركة دخول متتابعة)
+
+  Widget _appear(Widget child) {
+    final d = Duration(milliseconds: 60 * (_n++));
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 420) + d,
+      curve: Curves.easeOutCubic,
+      builder: (c, v, ch) => Opacity(opacity: v, child: Transform.translate(offset: Offset(0, 18 * (1 - v)), child: ch)),
+      child: child,
+    );
+  }
+
   Widget _tile(IconData icon, String title, String sub, List<Color> colors, VoidCallback onTap) {
-    return Padding(
+    return _appear(Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Material(
         color: Colors.transparent,
@@ -60,7 +78,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       ),
-    );
+    ));
   }
 
   /// مربع صغير (يوضع اثنان بجانب بعضهما).
@@ -111,6 +129,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    _n = 0;
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
@@ -147,7 +166,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ]),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 14),
+            const _BgStrip(),
+            const SizedBox(height: 4),
             if (!Store.hasGithub)
               Container(
                 margin: const EdgeInsets.only(bottom: 16),
@@ -189,6 +210,62 @@ class _HomeScreenState extends State<HomeScreen> {
           ]),
         ),
       ),
+    );
+  }
+}
+
+
+/// شريط حالة الخلفية في الرئيسية: GitHub وعاملا Kaggle والمهام الجارية. يفتح النافذة المناسبة عند اللمس.
+class _BgStrip extends StatelessWidget {
+  const _BgStrip();
+
+  Widget _chip(IconData icon, String text, Color c, VoidCallback onTap) {
+    return Expanded(
+      child: Material(
+        color: Pal.surface2,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: c.withOpacity(0.35))),
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Container(width: 9, height: 9, decoration: BoxDecoration(color: c, shape: BoxShape.circle, boxShadow: [BoxShadow(color: c.withOpacity(0.6), blurRadius: 6)])),
+              const SizedBox(width: 7),
+              Icon(icon, size: 16, color: Colors.white70),
+              const SizedBox(width: 5),
+              Flexible(child: Text(text, style: const TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!Store.hasGithub) return const SizedBox.shrink();
+    return AnimatedBuilder(
+      animation: Listenable.merge([BgStatus.i, VideoJobs.i]),
+      builder: (c, _) {
+        final bg = BgStatus.i;
+        final running = bg.runs.where((r) => r['status'] == 'in_progress' || r['status'] == 'queued').length;
+        final failed = bg.runs.isNotEmpty && bg.runs.first['conclusion'] == 'failure';
+        final jobs = VideoJobs.i.activeCount;
+        final cpu = bg.lamps['cpu'] ?? Lamp.unknown, gpu = bg.lamps['gpu'] ?? Lamp.unknown;
+        final kLamp = (cpu == Lamp.on || gpu == Lamp.on) ? Lamp.on : ((cpu == Lamp.queued || gpu == Lamp.queued) ? Lamp.queued : (cpu == Lamp.error || gpu == Lamp.error ? Lamp.error : Lamp.off));
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Row(children: [
+            _chip(Icons.account_tree, running > 0 ? '$running جارٍ' : 'GitHub', failed ? Pal.bad : (running > 0 ? Pal.ok : Colors.white24),
+                () => openSidePanel(kaggle: false)),
+            const SizedBox(width: 10),
+            _chip(Icons.memory, jobs > 0 ? '$jobs مهمة' : 'Kaggle', jobs > 0 ? Pal.teal : lampColorOf(kLamp),
+                () => openSidePanel(kaggle: true)),
+          ]),
+        );
+      },
     );
   }
 }

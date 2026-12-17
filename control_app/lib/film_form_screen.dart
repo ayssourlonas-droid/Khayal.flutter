@@ -8,7 +8,6 @@ import 'film_editor_screen.dart';
 import 'film_provenance.dart';
 import 'github.dart';
 import 'image_field.dart';
-import 'kaggle_panel.dart';
 import 'license_detect.dart';
 import 'license_policy.dart';
 import 'theme.dart';
@@ -870,7 +869,11 @@ class _FilmFormScreenState extends State<FilmFormScreen> {
           ] else ..._episodesUi(),
           const SizedBox(height: 14),
           sectionHeader('معالجة الفيديو (Kaggle)', Icons.movie_filter, Pal.purple),
-          const KagglePanel(),
+          const Padding(
+            padding: EdgeInsets.only(bottom: 6),
+            child: Text('تشغيل العامل ومتابعة المهام: المقبض على الحافة اليمنى للشاشة (اسحبه لليسار) ← Kaggle.',
+                style: TextStyle(fontSize: 12, color: Colors.white54)),
+          ),
           if (!_series)
             Align(
               alignment: Alignment.centerRight,

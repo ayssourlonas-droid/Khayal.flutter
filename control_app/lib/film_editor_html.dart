@@ -45,7 +45,8 @@ const SRC = __SRC__;
 const v = document.getElementById('v'), ov = document.getElementById('ov'), wrap = document.getElementById('wrap'), stage = document.getElementById('stage');
 v.src = SRC;
 const S = {trim:null, cuts:[], crop:null, blurs:[], rot:0, flipH:false, flipV:false, speed:1, vol:1, mute:false,
-  color:{b:0,c:1,s:1}, text:{on:false,t:'',pos:'BR',size:36,col:'ffffff'}, fade:false, enhance:false, aspect:''};
+  color:{b:0,c:1,s:1}, text:{on:false,t:'',pos:'BR',size:36,col:'ffffff'}, fade:false, enhance:false, aspect:'',
+  fx:{deint:false,denoise:'',deband:false,stab:false,sharp:false,aden:false,loud:false,interp:0}, ai:{scale:0,style:'general'}};
 let tool = 'trim', dur = 0, drag = null, tmpRect = null;
 const fmt = t => { t = Math.max(0, t||0); const m = Math.floor(t/60), s = (t%60).toFixed(1); return m+':'+(s<10?'0':'')+s; };
 const $ = id => document.getElementById(id);
@@ -54,11 +55,11 @@ function trimRange(){ return S.trim ? [S.trim[0], S.trim[1]] : [0, dur]; }
 // ---------- أدوات ----------
 const TOOLS = [
  ['trim','✂️','قص'],['cut','🗑','حذف مقطع'],['crop','⛶','اقتصاص'],['blur','🌫','طمس'],['rot','🔄','تدوير'],
- ['speed','⏩','سرعة'],['vol','🔊','الصوت'],['color','🎨','ألوان'],['text','🔤','نص'],['fx','✨','تأثيرات']];
+ ['speed','⏩','سرعة'],['vol','🔊','الصوت'],['color','🎨','ألوان'],['text','🔤','نص'],['fx','✨','تأثيرات'],['ai','🤖','ذكاء اصطناعي']];
 function activeOf(k){
   switch(k){case 'trim':return !!S.trim;case 'cut':return S.cuts.length>0;case 'crop':return !!S.crop||!!S.aspect;case 'blur':return S.blurs.length>0;
   case 'rot':return S.rot||S.flipH||S.flipV;case 'speed':return S.speed!==1;case 'vol':return S.vol!==1||S.mute;
-  case 'color':return S.color.b||S.color.c!==1||S.color.s!==1;case 'text':return S.text.on&&S.text.t;case 'fx':return S.fade||S.enhance;}
+  case 'color':return S.color.b||S.color.c!==1||S.color.s!==1;case 'text':return S.text.on&&S.text.t;case 'fx':return S.fade||S.enhance||Object.values(S.fx).some(x=>x);case 'ai':return S.ai.scale>0;}
 }
 function drawTools(){
   $('tools').innerHTML = TOOLS.map(([k,i,n]) => `<button data-k="${k}" class="${tool===k?'on':''} ${activeOf(k)?'act':''}"><b>${i}</b>${n}</button>`).join('');
@@ -106,7 +107,20 @@ function drawPanel(){
     <div class="row"><label>الموضع</label><select id="xP" style="background:#2a0b3a;color:#fff;border-radius:8px;padding:8px">${[['TL','أعلى يسار'],['TR','أعلى يمين'],['C','وسط'],['BL','أسفل يسار'],['BR','أسفل يمين']].map(([k,n])=>`<option value="${k}" ${S.text.pos===k?'selected':''}>${n}</option>`).join('')}</select></div>
     <div class="row"><label>الحجم</label><input type="range" id="xS" min="16" max="120" value="${S.text.size}"></div>`;
   } else if(tool==='fx'){
-    h = `<h4>تأثيرات</h4><div class="row"><button class="btn ${S.fade?'g':'d'}" id="fFade">${S.fade?'✓ ':''}فيد دخول وخروج</button><button class="btn ${S.enhance?'g':'d'}" id="fEnh">${S.enhance?'✓ ':''}تحسين الجودة</button></div>`;
+    const t=(id,on,txt)=>`<button class="btn ${on?'g':'d'}" id="${id}">${on?'✓ ':''}${txt}</button>`;
+    h = `<h4>تأثيرات (تُنفّذ على Kaggle)</h4>
+    <div class="row">${t('fFade',S.fade,'فيد دخول وخروج')}${t('fEnh',S.enhance,'تحسين سريع')}${t('fSharp',S.fx.sharp,'شحذ')}</div>
+    <div class="row">${t('fDnL',S.fx.denoise==='light','إزالة ضجيج خفيفة')}${t('fDnS',S.fx.denoise==='strong','إزالة ضجيج قوية (بطيئة)')}</div>
+    <div class="row">${t('fDeb',S.fx.deband,'إزالة التقطّع اللوني')}${t('fDei',S.fx.deint,'إزالة التشابك (قديم/تلفاز)')}${t('fStab',S.fx.stab,'تثبيت الاهتزاز')}</div>
+    <div class="row">${t('fAdn',S.fx.aden,'تنقية ضجيج الصوت')}${t('fLoud',S.fx.loud,'توحيد علو الصوت')}</div>
+    <div class="row">${t('fI0',!S.fx.interp,'بلا استيفاء')}${t('fI30',S.fx.interp===30,'30 إطاراً')}${t('fI60',S.fx.interp===60,'60 إطاراً (تنعيم الحركة)')}</div>
+    <small>تنعيم الحركة يستهلك وقتاً طويلاً على المعالج، فاستعمله للمقاطع القصيرة.</small>`;
+  } else if(tool==='ai'){
+    const t=(id,on,txt)=>`<button class="btn ${on?'g':'d'}" id="${id}">${on?'✓ ':''}${txt}</button>`;
+    h = `<h4>رفع الدقة بالذكاء الاصطناعي (Real-ESRGAN)</h4>
+    <div class="row">${t('aI0',!S.ai.scale,'بلا')}${t('aI2',S.ai.scale===2,'×2')}${t('aI4',S.ai.scale===4,'×4')}</div>
+    <div class="row">${t('aG',S.ai.style==='general','عام (أفلام حقيقية)')}${t('aA',S.ai.style==='anime','رسوم متحركة')}</div>
+    <small>يعمل على عامل GPU فقط، ولمقاطع حتى 20 دقيقة وارتفاعها حتى 720. غير ذلك يُستعمل تكبير كلاسيكي بدلاً منه مع تنبيه في النتيجة. أول تشغيل ينزّل النموذج.</small>`;
   }
   p.innerHTML = h; wirePanel();
 }
@@ -132,7 +146,13 @@ function wirePanel(){
   ['cb','cc','cs'].forEach(id=>on(id,'oninput',e=>{const x=+e.target.value; if(id==='cb')S.color.b=x; if(id==='cc')S.color.c=x; if(id==='cs')S.color.s=x; applyT(); drawTools();}));
   on('cR','onclick',()=>{S.color={b:0,c:1,s:1};applyT();drawPanel();drawTools();});
   on('xT','oninput',e=>{S.text.t=e.target.value;S.text.on=!!e.target.value;drawTools();}); on('xP','onchange',e=>S.text.pos=e.target.value); on('xS','oninput',e=>S.text.size=+e.target.value);
-  on('fFade','onclick',()=>{S.fade=!S.fade;drawPanel();drawTools();}); on('fEnh','onclick',()=>{S.enhance=!S.enhance;drawPanel();drawTools();});
+  const T=(id,fn)=>on(id,'onclick',()=>{fn();drawPanel();drawTools();});
+  T('fFade',()=>S.fade=!S.fade); T('fEnh',()=>S.enhance=!S.enhance); T('fSharp',()=>S.fx.sharp=!S.fx.sharp);
+  T('fDnL',()=>S.fx.denoise=S.fx.denoise==='light'?'':'light'); T('fDnS',()=>S.fx.denoise=S.fx.denoise==='strong'?'':'strong');
+  T('fDeb',()=>S.fx.deband=!S.fx.deband); T('fDei',()=>S.fx.deint=!S.fx.deint); T('fStab',()=>S.fx.stab=!S.fx.stab);
+  T('fAdn',()=>S.fx.aden=!S.fx.aden); T('fLoud',()=>S.fx.loud=!S.fx.loud);
+  T('fI0',()=>S.fx.interp=0); T('fI30',()=>S.fx.interp=30); T('fI60',()=>S.fx.interp=60);
+  T('aI0',()=>S.ai.scale=0); T('aI2',()=>S.ai.scale=2); T('aI4',()=>S.ai.scale=4); T('aG',()=>S.ai.style='general'); T('aA',()=>S.ai.style='anime');
 }
 function setTrim(a,b){
   let [s,e]=trimRange(); if(a!=null) s=Math.max(0,Math.min(a,e-0.2)); if(b!=null) e=Math.min(dur,Math.max(b,s+0.2));
@@ -206,7 +226,7 @@ $('bPlay').onclick=()=>{ if(v.paused){ const [a,b]=trimRange(); if(v.currentTime
 $('bBack').onclick=()=>{v.currentTime=Math.max(0,v.currentTime-5);}; $('bFwd').onclick=()=>{v.currentTime=Math.min(dur,v.currentTime+5);};
 $('seek').oninput=e=>{ if(dur) v.currentTime=e.target.value/1000*dur; };
 v.onclick=()=>$('bPlay').click();
-$('bReset').onclick=()=>{ Object.assign(S,{trim:null,cuts:[],crop:null,blurs:[],rot:0,flipH:false,flipV:false,speed:1,vol:1,mute:false,color:{b:0,c:1,s:1},text:{on:false,t:'',pos:'BR',size:36,col:'ffffff'},fade:false,enhance:false,aspect:''}); v.playbackRate=1; v.volume=1; v.muted=false; cutStart=null; applyT(); drawTools(); drawPanel(); drawTl(); redraw(); };
+$('bReset').onclick=()=>{ Object.assign(S,{trim:null,cuts:[],crop:null,blurs:[],rot:0,flipH:false,flipV:false,speed:1,vol:1,mute:false,color:{b:0,c:1,s:1},text:{on:false,t:'',pos:'BR',size:36,col:'ffffff'},fade:false,enhance:false,aspect:'',fx:{deint:false,denoise:'',deband:false,stab:false,sharp:false,aden:false,loud:false,interp:0},ai:{scale:0,style:'general'}}); v.playbackRate=1; v.volume=1; v.muted=false; cutStart=null; applyT(); drawTools(); drawPanel(); drawTl(); redraw(); };
 
 // ---------- التصدير ----------
 function ops(){
@@ -224,6 +244,15 @@ function ops(){
   if(S.text.on&&S.text.t) o.push({id:'watermark',label:'نص',value:{type:'text',text:S.text.t,position:S.text.pos,font_size:S.text.size,color:S.text.col,opacity:1}});
   if(S.fade) o.push({id:'fade',label:'فيد',value:null});
   if(S.enhance) o.push({id:'enhance',label:'تحسين',value:null});
+  if(S.fx.deint) o.push({id:'deinterlace',label:'إزالة التشابك',value:true});
+  if(S.fx.denoise) o.push({id:'denoise',label:'ضجيج',value:S.fx.denoise});
+  if(S.fx.deband) o.push({id:'deband',label:'تقطّع',value:true});
+  if(S.fx.stab) o.push({id:'stabilize',label:'تثبيت',value:true});
+  if(S.fx.sharp) o.push({id:'sharpen',label:'شحذ',value:true});
+  if(S.fx.aden) o.push({id:'audio_denoise',label:'ضجيج الصوت',value:true});
+  if(S.fx.loud) o.push({id:'loudnorm',label:'علو الصوت',value:true});
+  if(S.fx.interp) o.push({id:'interpolate',label:'استيفاء',value:S.fx.interp});
+  if(S.ai.scale) o.push({id:'esrgan',label:'رفع الدقة AI',value:{scale:S.ai.scale,style:S.ai.style}});
   return o;
 }
 $('bExport').onclick=()=>{ const o=ops(); if(!o.length){ alert('لم تُجرِ أي تعديل بعد'); return; }

@@ -1,11 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'theme.dart';
 
 void toast(BuildContext c, String msg, {bool error = false}) {
+  if (error) HapticFeedback.mediumImpact();
   ScaffoldMessenger.of(c)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
-      content: Text(msg),
+      content: Row(children: [
+        Icon(error ? Icons.error_outline : Icons.check_circle_outline, size: 20, color: error ? Colors.white : Pal.ok),
+        const SizedBox(width: 10),
+        Expanded(child: Text(msg)),
+      ]),
       backgroundColor: error ? Colors.red.shade800 : null,
       duration: Duration(seconds: error ? 6 : 3),
     ));
@@ -15,6 +21,8 @@ Future<bool> confirm(BuildContext c, String title, String body, {String ok = 'ن
   final r = await showDialog<bool>(
     context: c,
     builder: (_) => AlertDialog(
+      backgroundColor: Pal.surface2,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: Pal.purple.withOpacity(0.3))),
       title: Text(title),
       content: Text(body),
       actions: [

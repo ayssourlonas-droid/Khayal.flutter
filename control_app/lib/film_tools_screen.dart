@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'film_consts.dart';
 import 'github.dart';
+import 'jobs_service.dart';
 import 'store.dart';
 import 'theme.dart';
 import 'ui.dart';
@@ -47,7 +47,6 @@ class _FilmToolsScreenState extends State<FilmToolsScreen> {
   bool _fade = false;
   bool _enhance = false;
 
-  WebSocket? _ws;
   String _rid = '';
   bool _busy = false;
   String _stage = '';
@@ -60,12 +59,44 @@ class _FilmToolsScreenState extends State<FilmToolsScreen> {
     super.initState();
     _src.text = widget.sourceUrl;
     if (widget.extraOps.isNotEmpty) _mode = 'edit';
+    if (widget.extraOps.any((o) => o['id'] == 'esrgan')) {
+      _target = 'gpu'; // رفع الدقة بالذكاء الاصطناعي يعمل على عامل GPU فقط
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) toast(context, 'رفع الدقة بالذكاء الاصطناعي يحتاج عامل GPU يعمل (شغّله من نافذة Kaggle على الحافة اليمنى)');
+      });
+    }
+    VideoJobs.i.addListener(_syncJob);
     if (widget.autoSend) WidgetsBinding.instance.addPostFrameCallback((_) => _send());
+  }
+
+  /// ينسخ حالة مهمة هذه الشاشة من خدمة المهام (تتحدّث حتى بعد أن تغادر الشاشة وتعود من نافذة Kaggle).
+  void _syncJob() {
+    if (!mounted || _rid.isEmpty) return;
+    final j = VideoJobs.i.byId(_rid);
+    if (j == null) return;
+    setState(() {
+      _stage = j.stage;
+      _log
+        ..clear()
+        ..addAll(j.log);
+      if (j.finished) {
+        _files = j.files;
+        _warnings = j.warnings;
+        if (_mode == 'hls') {
+          _masterUrl = j.finalUrl;
+          if (j.status != 'error' && j.status != 'lost') {
+            _stage = _masterUrl.isEmpty ? 'اكتمل الرفع لكن R2_PUBLIC_BASE غير مضبوط في Render فلا رابط عام' : 'اكتمل: رابط HLS جاهز';
+          }
+        }
+        if (j.status == 'error') _stage = 'فشل: ${j.error}';
+        if (j.status == 'lost') _stage = j.error.isEmpty ? j.stage : j.error;
+      }
+    });
   }
 
   @override
   void dispose() {
-    _ws?.close();
+    VideoJobs.i.removeListener(_syncJob);
     for (final c in [_src, _start, _end, _filmId, _qualities]) {
       c.dispose();
     }
@@ -113,14 +144,6 @@ class _FilmToolsScreenState extends State<FilmToolsScreen> {
     };
   }
 
-  String _wsUrl() {
-    var b = Store.renderUrl.trim();
-    if (b.endsWith('/')) b = b.substring(0, b.length - 1);
-    if (b.startsWith('https://')) b = 'wss://${b.substring(8)}';
-    if (b.startsWith('http://')) b = 'ws://${b.substring(7)}';
-    return '$b/ws/godot';
-  }
-
   Future<void> _send() async {
     final src = _src.text.trim();
     if (!src.startsWith('https://')) {
@@ -150,76 +173,16 @@ class _FilmToolsScreenState extends State<FilmToolsScreen> {
       _masterUrl = '';
       _rid = DateTime.now().millisecondsSinceEpoch.toString();
     });
-    try {
-      // Render المجاني قد ينام: مهلة طويلة للاتصال الأول
-      final ws = await WebSocket.connect(_wsUrl()).timeout(const Duration(seconds: 75));
-      _ws = ws;
-      ws.listen(_onMsg, onDone: () {
-        if (mounted && _busy) setState(() {
-          _busy = false;
-          _stage = 'انقطع الاتصال بالخادم';
-        });
-      }, onError: (e) {
-        if (mounted) setState(() {
-          _busy = false;
-          _stage = 'خطأ اتصال: $e';
-        });
-      });
-      ws.add(jsonEncode(_command()));
-      setState(() => _stage = 'أُرسل الأمر — بانتظار عامل Kaggle (يجب أن تكون خليته تعمل)');
-    } catch (e) {
-      if (mounted) setState(() {
-        _busy = false;
-        _stage = 'تعذّر الاتصال: $e';
-      });
-    }
-  }
-
-  void _onMsg(dynamic raw) {
+    final title = _mode == 'hls'
+        ? 'نشر HLS — فيلم ${_filmId.text.trim()}'
+        : (widget.extraOps.isNotEmpty ? 'تعديل فيديو' : (_mode == 'split' ? 'فصل المسارات' : 'معالجة فيديو'));
+    setState(() => _stage = 'اتصال بـ Render… (قد يستغرق دقيقة إن كان نائماً)');
+    final err = await VideoJobs.i.submit(_command(), title: title);
     if (!mounted) return;
-    Map<String, dynamic> d;
-    try {
-      final j = jsonDecode(raw as String);
-      if (j is! Map) return;
-      d = Map<String, dynamic>.from(j);
-    } catch (_) {
-      return;
+    setState(() => _busy = false);
+    if (err == null) {
+      toast(context, 'استلمها العامل ✓ يمكنك الخروج أو إغلاق الهاتف — تابعها من نافذة Kaggle (المقبض على الحافة اليمنى)');
     }
-    if (d['channel'] != 'video' || d['request_id'] != _rid) return; // يتجاهل ما يعيده Render من أمر سابق
-    final st = '${d['status'] ?? ''}';
-    setState(() {
-      if (st == 'running') {
-        _stage = '${d['stage'] ?? 'جارٍ التنفيذ'}';
-        if (_log.isEmpty || _log.last != _stage) _log.add(_stage);
-      } else if (st == 'done' || st == 'done_no_upload') {
-        _busy = false;
-        _stage = st == 'done' ? 'اكتمل ورُفع' : 'اكتمل (بلا رفع — أدخل مفاتيح Streamtape)';
-        _files = [
-          for (final f in (d['files'] is List ? d['files'] as List : []))
-            if (f is Map) Map<String, dynamic>.from(f)
-        ];
-        _warnings = [for (final w in (d['warnings'] is List ? d['warnings'] as List : [])) '$w'];
-        if (_mode == 'hls') {
-          _masterUrl = '${d['final_video_url'] ?? ''}';
-          _stage = _masterUrl.isEmpty
-              ? 'اكتمل الرفع لكن R2_PUBLIC_BASE غير مضبوط في Render فلا رابط عام'
-              : 'اكتمل: ${d['files_count']} ملفاً، الجودات ${d['qualities']}، الأصوات ${d['audio']}';
-        }
-        _ws?.close();
-      } else if (st == 'error') {
-        _busy = false;
-        _stage = 'فشل: ${d['error'] ?? ''}';
-        _ws?.close();
-      }
-    });
-  }
-
-  void _cancel() {
-    _ws?.close();
-    setState(() {
-      _busy = false;
-      _stage = 'أُلغي الانتظار (قد يكمل العامل ما بدأه)';
-    });
   }
 
   Future<void> _checkR2() async {
@@ -289,7 +252,7 @@ class _FilmToolsScreenState extends State<FilmToolsScreen> {
       body: ListView(padding: const EdgeInsets.fromLTRB(14, 12, 14, 40), children: [
         const Padding(
           padding: EdgeInsets.only(bottom: 6),
-          child: Text('خادم Render ومفاتيح Streamtape في: الإعدادات ← معالجة الفيديو. تشغيل Kaggle وإيقافه من شاشة تعديل الفيلم.',
+          child: Text('خادم Render ومفاتيح Streamtape في: الإعدادات ← معالجة الفيديو. تشغيل Kaggle وإيقافه ومتابعة المهام: المقبض على الحافة اليمنى للشاشة.',
               style: TextStyle(fontSize: 12, color: Colors.white54)),
         ),
         _drop('العامل الذي ينفّذ الأمر', _target, const ['cpu', 'gpu'], (v) => setState(() => _target = v)),
@@ -354,14 +317,10 @@ class _FilmToolsScreenState extends State<FilmToolsScreen> {
               label: const Text('أرسل إلى Kaggle'),
             ),
           ),
-          if (_busy) ...[
-            const SizedBox(width: 10),
-            OutlinedButton(onPressed: _cancel, child: const Text('إلغاء')),
-          ],
         ]),
         if (_stage.isNotEmpty) ...[
           const SizedBox(height: 12),
-          if (_busy) const LinearProgressIndicator(),
+          if (_busy || (VideoJobs.i.byId(_rid)?.active ?? false)) const LinearProgressIndicator(),
           Padding(padding: const EdgeInsets.only(top: 8), child: Text(_stage)),
         ],
         if (_masterUrl.isNotEmpty) ...[

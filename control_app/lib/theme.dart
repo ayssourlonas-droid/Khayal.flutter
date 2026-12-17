@@ -91,6 +91,36 @@ ThemeData buildTheme() {
       contentTextStyle: const TextStyle(color: Colors.white),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     ),
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: Pal.purple,
+      linearTrackColor: Colors.white12,
+      linearMinHeight: 4,
+    ),
+    listTileTheme: ListTileThemeData(
+      iconColor: Pal.purple,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    ),
+    expansionTileTheme: const ExpansionTileThemeData(
+      shape: Border(),
+      collapsedShape: Border(),
+      iconColor: Pal.purple,
+      collapsedIconColor: Colors.white54,
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: Pal.surface2,
+      showDragHandle: true,
+      dragHandleColor: Colors.white24,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: Pal.surface2,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: Pal.purple.withOpacity(0.25))),
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: Pal.surface2,
+      side: BorderSide(color: Pal.purple.withOpacity(0.3)),
+      shape: const StadiumBorder(),
+    ),
     floatingActionButtonTheme: const FloatingActionButtonThemeData(
       backgroundColor: Pal.lime,
       foregroundColor: Colors.black,
